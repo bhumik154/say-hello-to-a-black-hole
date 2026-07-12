@@ -2,3 +2,14 @@
 __pycache__/
 *.pyc
 references/
+
+# Local planning/reference material and the orphaned pre-pivot pipeline —
+# not part of the shipped app (src/main.py is fully self-contained).
+CLAUDE.md
+checkpoint_phase1-2_display-bug.md
+assets/
+src/audio.py
+src/camera.py
+src/physics/
+src/ui/
+src/render/

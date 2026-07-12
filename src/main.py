@@ -58,19 +58,26 @@ HTML = r"""<!DOCTYPE html>
     background: rgba(10,13,22,0.4); padding: 6px 10px; border-radius: 8px;
     border: 1px solid rgba(140,170,255,0.08); }
   #readout b { color: var(--accent); font-weight: 600; }
-  #loader { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: #000; color: #6f788c; z-index: 50; font-size: 12px; letter-spacing: 3px; }
+  #loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; background: #000; z-index: 50; }
   #loader.hide { opacity: 0; pointer-events: none; transition: opacity .8s; }
+  #loaderBar { width: 200px; height: 3px; background: rgba(140,170,255,0.15); border-radius: 2px; overflow: hidden; }
+  #loaderBarFill { width: 0%; height: 100%; background: var(--accent); }
+  #loaderCaption { font-size: 11px; letter-spacing: 2.5px; color: #6f788c; text-transform: uppercase; min-height: 11px; }
   a { color: var(--accent); }
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="loader">COLLAPSING SPACETIME&hellip;</div>
+<div id="loader">
+  <div id="loaderBar"><div id="loaderBarFill"></div></div>
+  <div id="loaderCaption"></div>
+</div>
 
 <div id="readout">
   r<sub>s</sub> = <b id="rsOut">--</b> &nbsp;|&nbsp; ISCO = <b id="iscoOut">--</b>
-  &nbsp;|&nbsp; photon sphere = <b id="phOut">--</b> &nbsp;|&nbsp; <b id="fpsOut">-- fps</b>
+  &nbsp;|&nbsp; photon sphere = <b id="phOut">--</b> &nbsp;|&nbsp; M = <b id="massOut">--</b>
+  &nbsp;|&nbsp; <b id="micOut">--</b> &nbsp;|&nbsp; <b id="fpsOut">-- fps</b>
 </div>
 
 <script type="importmap">
@@ -909,6 +916,114 @@ function applyTilt(){ bh.rotation.z = THREE.MathUtils.degToRad(P.tiltDeg); }
 applyTilt();
 
 /* =====================================================================
+   5b. Mic-driven mass evolution: accretion (mic input) vs real Hawking
+   evaporation (dM/dt = -hbar*c^4 / (15360 pi G^2 M^2)), glided not
+   snapped. Mass is tracked in real kg; the visual rs scales linearly
+   with mass (matching the real M -> rs proportionality) around a
+   "toy units" default mass chosen so evaporation naturally plays out
+   over tens of seconds if left unfed — no time-acceleration cheating.
+   Rebuilding disk/particle/jet geometry every frame would be too
+   expensive, so the BH group is cheaply rescaled each frame and only
+   fully rebuilt (via applyGeometry) periodically or after enough drift.
+   ===================================================================== */
+const HBAR = 1.054571817e-34, C_LIGHT = 2.99792458e8, G_NEWTON = 6.67430e-11;
+const M0_KG          = 8.0e5;   // toy-units default mass (~43s natural evaporation lifetime if unfed)
+const MIN_MASS_KG    = 2.0e4;   // floor so the sim never divides by zero or goes negative
+const ACCRETION_MAX  = 26000;   // kg/s at strong sustained mic input (tuned for feel, not physical)
+const THRESHOLD_MULT = 1.6;     // multiple of the ambient noise floor that counts as "feeding"
+const GLIDE_TAU       = 0.6;    // seconds; accretion rate glides toward its target, no snapping
+const REBUILD_INTERVAL = 2.0;   // seconds between full geometry rebuilds at the current mass
+const REBUILD_DRIFT    = 0.04;  // or rebuild sooner if scale has drifted this far from the last rebuild
+
+let M = M0_KG;                  // current physical mass (kg)
+let currentAccretion = 0;       // kg/s, glided toward its mic-driven target
+let noiseFloor = 0.02;          // calibrated ambient mic RMS level
+let micReady = false;
+let micNote = 'calibrating…';
+let analyser = null, micBuffer = null;
+let rsAtLastRebuild = rs;
+let rebuildTimer = 0;
+
+function readMicLevel(){
+  if (!analyser) return 0;
+  analyser.getFloatTimeDomainData(micBuffer);
+  let sum = 0;
+  for (let i=0;i<micBuffer.length;i++) sum += micBuffer[i]*micBuffer[i];
+  return Math.sqrt(sum/micBuffer.length);
+}
+
+async function calibrateMic(){
+  const barFill = document.getElementById('loaderBarFill');
+  const caption = document.getElementById('loaderCaption');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume().catch(()=>{});
+    const source = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    micBuffer = new Float32Array(analyser.fftSize);
+    source.connect(analyser);
+
+    caption.textContent = 'STAY QUIET — CALIBRATING';
+    const samples = [];
+    const duration = 1800;
+    const start = performance.now();
+    await new Promise(resolve=>{
+      function sample(){
+        samples.push(readMicLevel());
+        const elapsed = performance.now()-start;
+        barFill.style.width = Math.min(100,(elapsed/duration)*100)+'%';
+        if (elapsed < duration) requestAnimationFrame(sample);
+        else resolve();
+      }
+      sample();
+    });
+    samples.sort((a,b)=>a-b);
+    noiseFloor = samples[Math.floor(samples.length*0.5)] || 0.001;   // median ambient level
+    micReady = true;
+  } catch (err){
+    micReady = false;
+    micNote = 'mic unavailable — evaporation only';
+    barFill.style.width = '100%';
+  }
+}
+
+function hawkingDMDT(mass){
+  return -(HBAR*Math.pow(C_LIGHT,4)) / (15360*Math.PI*G_NEWTON*G_NEWTON*mass*mass);
+}
+
+function updateMass(dt){
+  const level = readMicLevel();
+  const sensitivityRange = Math.max(noiseFloor*THRESHOLD_MULT, 0.01) * 3.0;
+  const excess = Math.max(0, level - noiseFloor*THRESHOLD_MULT);
+  const targetAccretion = micReady ? THREE.MathUtils.clamp(excess/sensitivityRange, 0, 1)*ACCRETION_MAX : 0;
+  const glideAlpha = 1 - Math.exp(-dt/GLIDE_TAU);
+  currentAccretion += (targetAccretion - currentAccretion) * glideAlpha;
+
+  const evapRate = hawkingDMDT(M);              // negative, kg/s
+  M = Math.max(MIN_MASS_KG, M + (currentAccretion + evapRate)*dt);
+  P.mass = M / M0_KG;
+  rs = RS_BASE * P.mass;                        // keep the lensing pass in sync every frame
+
+  bh.scale.setScalar(rs / rsAtLastRebuild);      // cheap visual resize between full rebuilds
+
+  rebuildTimer += dt;
+  const drift = Math.abs(rs/rsAtLastRebuild - 1.0);
+  if (rebuildTimer > REBUILD_INTERVAL || drift > REBUILD_DRIFT){
+    applyGeometry();
+    bh.scale.setScalar(1.0);
+    rsAtLastRebuild = rs;
+    rebuildTimer = 0;
+  }
+
+  document.getElementById('massOut').textContent = M.toExponential(2)+' kg';
+  document.getElementById('micOut').textContent = micReady
+    ? (currentAccretion > 50 ? 'feeding' : 'quiet')
+    : micNote;
+}
+
+/* =====================================================================
    6.  Resize handling
    ===================================================================== */
 function onResize(){
@@ -950,6 +1065,7 @@ function animate(){
   const t  = clock.elapsedTime;
 
   controls.update();
+  updateMass(dt);
 
   // update time-driven uniforms
   galaxyPoints.material.uniforms.uTime.value = t;
@@ -989,9 +1105,10 @@ function animate(){
     document.getElementById('fpsOut').textContent = fpsShown+' fps'; }
 }
 
-// hide loader once first frame is ready
-requestAnimationFrame(()=>{
+// hide loader once first frame is ready and mic calibration has settled
+requestAnimationFrame(async ()=>{
   animate();
+  await calibrateMic();
   const l=document.getElementById('loader');
   setTimeout(()=>{ l.classList.add('hide'); setTimeout(()=>l.remove(),900); }, 350);
 });
