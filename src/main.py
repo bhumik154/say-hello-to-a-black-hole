@@ -1,6 +1,6 @@
 #!/usr/bin/env python3.12
 """
-Say Hello to a Black Hole — a mic-driven Schwarzschild black hole simulation.
+Say Hello to a Black Hole: a mic-driven Schwarzschild black hole simulation.
 
 This is a SINGLE self-contained Python 3.12 file. It has ZERO external Python
 dependencies: it uses only the standard library to serve an embedded HTML page
@@ -25,7 +25,7 @@ Physics implemented (Schwarzschild, geometrized-ish units with c = G = 1):
   * Time dilation                   dt_obs/dt_far = sqrt(1 - rs/r)
 
 The only interaction is free-orbit camera control (drag to orbit, scroll to
-zoom) — no click-to-spawn, no on-screen sliders. Mass is not a static value;
+zoom). No click-to-spawn, no on-screen sliders. Mass is not a static value;
 it is driven live by microphone input (accretion) and Hawking evaporation.
 """
 
@@ -151,12 +151,12 @@ controls.target.set(0,0,0);
    discrete distant object, not wrapped around the camera) so the screen-
    space lensing pass warps it dramatically when the hole passes in front.
    Two point clouds, each a single GPU draw call:
-     * galaxyPoints — a glowing star band with a brighter core-ward bulge
-                      and a dust lane, tilted ~25 deg and slowly rotating,
-                      sitting at ~ -Z distance, the way the Milky Way looks
-                      crossing the sky from inside the galactic disk.
-     * haloHalo     — a sparse omnidirectional star halo centred on the
-                      origin so the background never empties as you orbit.
+     * galaxyPoints: a glowing star band with a brighter core-ward bulge
+                     and a dust lane, tilted ~25 deg and slowly rotating,
+                     sitting at ~ -Z distance, the way the Milky Way looks
+                     crossing the sky from inside the galactic disk.
+     * haloHalo: a sparse omnidirectional star halo centred on the
+                 origin so the background never empties as you orbit.
    ===================================================================== */
 function randn(){ // standard normal via Box-Muller
   let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
@@ -275,7 +275,7 @@ scene.add(makeHalo());
 scene.background = new THREE.Color(0x02030a);
 
 /* =====================================================================
-   2c. Photo-realistic night sky backdrop — independent of the Milky Way
+   2c. Photo-realistic night sky backdrop, independent of the Milky Way
    band and the black hole. A large star-filled sphere fully enclosing the
    scene (so every look direction finds sky) plus a handful of soft,
    colorful nebula glows scattered around it.
@@ -921,7 +921,7 @@ applyTilt();
    snapped. Mass is tracked in real kg; the visual rs scales linearly
    with mass (matching the real M -> rs proportionality) around a
    "toy units" default mass chosen so evaporation naturally plays out
-   over tens of seconds if left unfed — no time-acceleration cheating.
+   over tens of seconds if left unfed, no time-acceleration cheating.
    Rebuilding disk/particle/jet geometry every frame would be too
    expensive, so the BH group is cheaply rescaled each frame and only
    fully rebuilt (via applyGeometry) periodically or after enough drift.
@@ -965,7 +965,7 @@ async function calibrateMic(){
     micBuffer = new Float32Array(analyser.fftSize);
     source.connect(analyser);
 
-    caption.textContent = 'STAY QUIET — CALIBRATING';
+    caption.textContent = 'STAY QUIET: CALIBRATING';
     const samples = [];
     const duration = 1800;
     const start = performance.now();
@@ -984,7 +984,7 @@ async function calibrateMic(){
     micReady = true;
   } catch (err){
     micReady = false;
-    micNote = 'mic unavailable — evaporation only';
+    micNote = 'mic unavailable, evaporation only';
     barFill.style.width = '100%';
   }
 }
