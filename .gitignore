@@ -1,15 +1,20 @@
+# dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# test output
+test-results/
+playwright-report/
+
+# python (validation/ only)
 .venv/
 __pycache__/
 *.pyc
-references/
 
-# Local planning/reference material and the orphaned pre-pivot pipeline,
-# not part of the shipped app (src/main.py is fully self-contained).
+# local only
+.vercel/
+.env*
+references/
 CLAUDE.md
 checkpoint_phase1-2_display-bug.md
-assets/
-src/audio.py
-src/camera.py
-src/physics/
-src/ui/
-src/render/
