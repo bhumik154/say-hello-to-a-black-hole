@@ -9,7 +9,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  #app { position: fixed; inset: 0; }
+  #app { position: fixed; inset: 0; transition: opacity .8s; }
+  #app.ended { opacity: 0; }
   canvas { display: block; }
 
   #readout { position: fixed; bottom: 14px; left: 16px; z-index: 10; color: #7f8aa3;
@@ -94,6 +95,7 @@ app.appendChild(renderer.domElement);
 const scene  = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.01, 5000);
 camera.position.set(0, 5.0*rs, 21*rs);
+const START_DISTANCE = camera.position.length();
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -501,7 +503,12 @@ function buildParticles(count = 16000){
         vA = 0.55 + 0.45*pow(proximity,1.2);
         vec4 mv = modelViewMatrix*vec4(p,1.0);
         gl_Position = projectionMatrix*mv;
-        gl_PointSize = aSize*uPixelRatio*(150.0/-mv.z)*2.3;
+        // sized in units of the hole (uRs), so a shrinking disk does not become a pile
+        // of full-size sprites. Below 1 px the GPU clamps the size, so dim instead.
+        float px = aSize*uPixelRatio*(150.0/-mv.z)*2.3*uRs;
+        gl_PointSize = max(px, 1.0);
+        float coverage = min(px*px, 1.0);
+        vCol *= coverage; vA *= coverage;
 
         // subtle motion trail: screen-space direction of travel, from a moment ago to now
         float aPrev = aAng + (uTime-0.12)*w;
@@ -581,6 +588,7 @@ jetMat2.uniforms.uRs = jetUniforms.uRs;
 jetMat2.uniforms.uStrandOffset = { value: Math.PI };
 const jets = new THREE.Group();
 function buildJets(){
+  new Set(jets.children.map(m=>m.geometry)).forEach(g=>g.dispose());
   jets.clear();
   const len = rDiskOut*1.7, rad = rs*0.9;
   for (const dir of [1,-1]){
@@ -861,7 +869,7 @@ function applyGeometry(){
   applyDiskMode();          // restore particle/gas visibility after rebuild
 
   controls.minDistance = 2.2*rs;
-  controls.maxDistance = 90*rs;
+  controls.maxDistance = 90*Math.max(rs, RS_BASE);   // never drag the camera in as the hole shrinks
 
   // readout
   document.getElementById('rsOut').textContent   = rs.toFixed(2)+' u';
@@ -902,6 +910,9 @@ let micNote = 'calibrating…';
 let analyser = null, micBuffer = null;
 let rsAtLastRebuild = rs;
 let rebuildTimer = 0;
+let simRunning = false;          // evaporation starts once the loader is gone
+let endedFor = -1;               // seconds since the hole evaporated, -1 while it is alive
+const RESTART_DELAY = 1.6;       // seconds between one hole ending and the next appearing
 
 function readMicLevel(){
   if (!analyser) return 0;
@@ -952,7 +963,24 @@ function hawkingDMDT(mass){
   return -(HBAR*Math.pow(C_LIGHT,4)) / (15360*Math.PI*G_NEWTON*G_NEWTON*mass*mass);
 }
 
+function restartHole(){
+  M = M0_KG; P.mass = 1; currentAccretion = 0; endedFor = -1;
+  applyGeometry();
+  bh.scale.setScalar(1.0);
+  rsAtLastRebuild = rs;
+  rebuildTimer = 0;
+  // anyone who zoomed in on the dying hole would otherwise start inside the new one
+  camera.position.setLength(Math.max(camera.position.length(), START_DISTANCE));
+  app.classList.remove('ended');
+}
+
 function updateMass(dt){
+  if (endedFor >= 0){
+    endedFor += dt;
+    if (endedFor > RESTART_DELAY) restartHole();
+    return;
+  }
+
   const level = readMicLevel();
   const sensitivityRange = Math.max(noiseFloor*THRESHOLD_MULT, 0.01) * 3.0;
   const excess = Math.max(0, level - noiseFloor*THRESHOLD_MULT);
@@ -980,6 +1008,12 @@ function updateMass(dt){
   document.getElementById('micOut').textContent = micReady
     ? (currentAccretion > 50 ? 'feeding' : 'quiet')
     : micNote;
+
+  if (M <= MIN_MASS_KG){
+    endedFor = 0;
+    app.classList.add('ended');
+    document.getElementById('micOut').textContent = 'evaporated, a new one is forming';
+  }
 }
 
 /* =====================================================================
@@ -1024,7 +1058,7 @@ function animate(){
   const t  = clock.elapsedTime;
 
   controls.update();
-  updateMass(dt);
+  updateMass(simRunning ? dt : 0);
 
   // update time-driven uniforms
   galaxyPoints.material.uniforms.uTime.value = t;
@@ -1069,7 +1103,7 @@ requestAnimationFrame(async ()=>{
   animate();
   await calibrateMic();
   const l=document.getElementById('loader');
-  setTimeout(()=>{ l.classList.add('hide'); setTimeout(()=>l.remove(),900); }, 350);
+  setTimeout(()=>{ simRunning = true; l.classList.add('hide'); setTimeout(()=>l.remove(),900); }, 350);
 });
 </script>
 </body>
