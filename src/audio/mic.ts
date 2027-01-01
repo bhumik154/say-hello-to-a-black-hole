@@ -21,7 +21,8 @@ export class Mic {
       this.analyser = context.createAnalyser();
       this.analyser.fftSize = this.samples.length;
       context.createMediaStreamSource(stream).connect(this.analyser);
-    } catch {
+    } catch (reason) {
+      console.warn('No microphone:', reason);
       return false;
     }
     onListening();

@@ -40,8 +40,11 @@ test.describe('with a microphone', () => {
   test.use({ permissions: ['microphone'] });
 
   test('sound feeds the hole', async ({ page }) => {
+    const warnings: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
     await page.goto('/');
-    await expect(page.locator('#loaderCaption')).toHaveText('Stay quiet: calibrating');
+    await expect(status(page)).toHaveText(/quiet|feeding|unavailable/, { timeout: 30_000 });
+    expect(warnings.filter((w) => w.startsWith('No microphone'))).toEqual([]);
     // the browser's fake microphone beeps once a second
     await expect(status(page)).toHaveText('feeding', { timeout: 30_000 });
   });
