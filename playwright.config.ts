@@ -12,8 +12,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3061',
     viewport: { width: 400, height: 300 },
+    // Real Chrome. Playwright's default headless shell has no microphone support.
+    channel: 'chrome',
     // CI draws in software, so these tests check behaviour and never speed.
-    channel: ci ? undefined : 'chrome',
     launchOptions: {
       args: ci
         ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream']
