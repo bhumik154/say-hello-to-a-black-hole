@@ -1,39 +1,97 @@
-import { feedingStrength, median, rms } from './level';
+import type { MicProblem } from '../app/state';
+import { NoiseFloor, feedingStrength, median, rms } from './level';
+import { micProblem } from './problem';
 
 const CALIBRATION_MS = 1800;
 
-/** The visitor's microphone, read only as a loudness. Nothing is recorded. */
+/** Browsers tidy up speech by default, which would keep changing how loud the room looks. */
+const RAW: MediaTrackConstraints = {
+  autoGainControl: false, noiseSuppression: false, echoCancellation: false,
+};
+
+interface Listener {
+  granted(): void;
+  progress(fraction: number): void;
+  /** the microphone went away by itself, for example unplugged */
+  lost(): void;
+}
+
+async function storedPermission(): Promise<PermissionState | null> {
+  try {
+    return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
+  } catch {
+    return null; // some browsers will not say
+  }
+}
+
+/** The visitor's microphone, read only as a loudness. Nothing is kept or sent. */
 export class Mic {
-  ready = false;
+  private session = 0;
+  private stream: MediaStream | null = null;
+  private context: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
-  private samples = new Float32Array(1024);
-  private roomLevel = 0;
+  private floor: NoiseFloor | null = null;
+  private readonly samples = new Float32Array(1024);
 
   /**
-   * Asks for the microphone, then listens to the room for a moment.
-   * @returns false if there is no microphone or the visitor said no
+   * Asks for the microphone, then listens to the room for a moment. Call it from a
+   * click, since browsers only start audio for one.
    */
-  async open(onListening: () => void, onProgress: (fraction: number) => void): Promise<boolean> {
+  async open(listener: Listener): Promise<'ready' | 'cancelled' | MicProblem> {
+    this.close();
+    const session = this.session;
+    if (!navigator.mediaDevices) return 'unsupported';
+
+    const context = new AudioContext();
+    this.context = context;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const context = new AudioContext();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: RAW });
+      if (session !== this.session) {
+        // The visitor moved on before answering. Let go of it straight away.
+        stream.getTracks().forEach((track) => track.stop());
+        return 'cancelled';
+      }
+      this.stream = stream;
+      stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+        if (session !== this.session) return;
+        this.close();
+        listener.lost();
+      });
       await context.resume();
-      this.analyser = context.createAnalyser();
-      this.analyser.fftSize = this.samples.length;
-      context.createMediaStreamSource(stream).connect(this.analyser);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = this.samples.length;
+      context.createMediaStreamSource(stream).connect(analyser);
+      this.analyser = analyser;
     } catch (reason) {
+      if (session !== this.session) return 'cancelled';
       console.warn('No microphone:', reason);
-      return false;
+      const problem = micProblem(reason, await storedPermission());
+      if (session !== this.session) return 'cancelled';
+      this.close();
+      return problem;
     }
-    onListening();
-    this.roomLevel = median(await this.listen(onProgress)) || 0.001;
-    this.ready = true;
-    return true;
+
+    listener.granted();
+    const levels = await this.listen(session, listener);
+    if (session !== this.session) return 'cancelled';
+    this.floor = new NoiseFloor(median(levels));
+    return 'ready';
   }
 
-  /** How hard the visitor is feeding the hole, 0 to 1. */
-  feeding(): number {
-    return this.ready ? feedingStrength(this.level(), this.roomLevel) : 0;
+  /** Lets go of the microphone, so the browser's recording light goes out. */
+  close(): void {
+    this.session++;
+    this.stream?.getTracks().forEach((track) => track.stop());
+    if (this.context && this.context.state !== 'closed') void this.context.close();
+    this.stream = this.context = this.analyser = this.floor = null;
+  }
+
+  /** How hard the visitor is feeding the hole, 0 to 1. Call once a frame. */
+  feeding(dt: number): number {
+    if (!this.floor) return 0;
+    const level = this.level();
+    this.floor.follow(level, dt);
+    return feedingStrength(level, this.floor.level);
   }
 
   private level(): number {
@@ -42,14 +100,15 @@ export class Mic {
     return rms(this.samples);
   }
 
-  private listen(onProgress: (fraction: number) => void): Promise<number[]> {
+  private listen(session: number, listener: Listener): Promise<number[]> {
     const levels: number[] = [];
     const start = performance.now();
     return new Promise((resolve) => {
       const sample = () => {
+        if (session !== this.session) return resolve(levels);
         levels.push(this.level());
         const fraction = (performance.now() - start) / CALIBRATION_MS;
-        onProgress(Math.min(fraction, 1));
+        listener.progress(Math.min(fraction, 1));
         if (fraction < 1) requestAnimationFrame(sample);
         else resolve(levels);
       };

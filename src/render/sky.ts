@@ -177,6 +177,10 @@ export function createSky(pixelRatio: number) {
   group.add(galaxy.group, makeHalo(uniforms), makeSkyStars(uniforms), makeNebulae());
   return {
     group,
+    /** Stars are sized in pixels, so small screens need smaller ones. */
+    fit(screenHeight: number) {
+      uniforms.uPixelRatio.value = pixelRatio * Math.min(screenHeight / 800, 1);
+    },
     update(time: number) {
       uniforms.uTime.value = time;
       galaxy.spin.rotation.y = time * 0.006;

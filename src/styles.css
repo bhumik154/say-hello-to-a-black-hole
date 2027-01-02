@@ -1,20 +1,278 @@
-:root { --fg: #e8ecf4; --accent: #7fb0ff; }
+/* Shares its palette and headline face with the black hole thermodynamics app. */
+:root {
+  --space: #030308;
+  --night: #07060a;
+  --text: #ece9f0;
+  --dim: #aaa5b4;
+  --plasma: #ff8a3d;
+  --plasma-soft: #ffb37a;
+  --cyan: #8fe8ff;
+  --line: rgba(236, 233, 240, 0.16);
+  --panel: rgba(7, 6, 10, 0.72);
+
+  --display: 'Fraunces Variable', Georgia, serif;
+  --body: 'Inter Variable', system-ui, sans-serif;
+
+  --gap: clamp(1rem, 0.6rem + 1.6vw, 2rem);
+  --top: max(var(--gap), env(safe-area-inset-top));
+  --right: max(var(--gap), env(safe-area-inset-right));
+  --bottom: max(var(--gap), env(safe-area-inset-bottom));
+  --left: max(var(--gap), env(safe-area-inset-left));
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-#app { position: fixed; inset: 0; transition: opacity .8s; }
-#app.ended { opacity: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: var(--space);
+  color: var(--text);
+  font: 400 1rem/1.55 var(--body);
+  -webkit-text-size-adjust: 100%;
+}
+p, h1, h2, h3, dl, dd { margin: 0; }
+h1, h2 { font-family: var(--display); font-weight: 380; text-wrap: balance; }
+
+#app { position: fixed; inset: 0; transition: opacity 0.8s; }
+#app.ended, #app.stopped { opacity: 0; }
 canvas { display: block; }
 
-#readout { position: fixed; bottom: 14px; left: 16px; z-index: 10; color: #7f8aa3;
-  font-size: 10.5px; letter-spacing: .5px; font-variant-numeric: tabular-nums;
-  background: rgba(10,13,22,0.4); padding: 6px 10px; border-radius: 8px;
-  border: 1px solid rgba(140,170,255,0.08); }
-#readout b { color: var(--accent); font-weight: 600; }
-#loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 14px; background: #000; z-index: 50; }
-#loader.hide { opacity: 0; pointer-events: none; transition: opacity .8s; }
-#loaderBar { width: 200px; height: 3px; background: rgba(140,170,255,0.15); border-radius: 2px; overflow: hidden; }
-#loaderBarFill { width: 0%; height: 100%; background: var(--accent); }
-#loaderCaption { font-size: 11px; letter-spacing: 2.5px; color: #6f788c; text-transform: uppercase; min-height: 11px; }
-a { color: var(--accent); }
+/* buttons */
+.button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--panel);
+  color: var(--text);
+  font: 500 1rem/1.3 var(--body);
+  cursor: pointer;
+}
+.button:hover { border-color: var(--dim); }
+.button.primary { border-color: transparent; background: var(--plasma); color: #1c0b00; }
+.button.primary:hover { background: var(--plasma-soft); }
+.button.quiet { font-size: 0.9375rem; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+/* intro */
+#intro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.25rem;
+  padding: var(--top) var(--right) var(--bottom) clamp(1.25rem, 7vw, 7rem);
+  background: linear-gradient(90deg, rgba(3, 3, 8, 0.86), rgba(3, 3, 8, 0.6) 34%, transparent 62%);
+  transition: opacity 0.7s var(--ease), visibility 0s 0.7s;
+  opacity: 0;
+  visibility: hidden;
+}
+[data-screen='intro'] #intro { opacity: 1; visibility: visible; transition-delay: 0s; }
+#intro > * { max-width: 26rem; }
+#intro h1 {
+  max-width: 6.6em;
+  font-size: clamp(2.75rem, 1.7rem + 4.4vw, 5.25rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+.lead { font-size: 1.1875rem; }
+.note { color: var(--dim); font-size: 0.9375rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.bar { width: 14rem; max-width: 100%; height: 3px; margin-top: 0.9rem; border-radius: 2px; background: var(--line); }
+.bar > div { height: 100%; border-radius: inherit; background: var(--plasma); transform: scaleX(0); transform-origin: left; }
+
+/* live */
+#live { opacity: 0; transition: opacity 0.7s var(--ease) 0.3s; }
+[data-screen='live'] #live { opacity: 1; }
+#live[inert], #intro[inert] { pointer-events: none; }
+
+.readout {
+  position: fixed;
+  top: var(--top);
+  left: var(--left);
+  display: flex;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  text-shadow: 0 0 12px var(--space), 0 0 4px var(--space);
+}
+dt { color: var(--dim); font-size: 0.875rem; }
+.readout dt { color: var(--text); }
+dd { font-variant-numeric: tabular-nums; }
+.readout dd { font: 380 clamp(1.3rem, 1rem + 1.4vw, 1.9rem)/1.2 var(--display); font-variant-numeric: tabular-nums lining-nums; }
+
+#helpOpen { position: fixed; top: var(--top); right: var(--right); }
+
+.controls {
+  position: fixed;
+  left: 50%;
+  bottom: var(--bottom);
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  transform: translateX(-50%);
+}
+#status {
+  padding: 0.25rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--panel);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+/* the feed button is a small black hole: its ring brightens with what it is being fed */
+#feed {
+  --level: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  color: var(--text);
+  font: 500 1rem/1.3 var(--body);
+  text-shadow: 0 0 10px #000, 0 0 5px #000, 0 0 2px #000;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.disc {
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 3px solid var(--plasma);
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 calc(6px + 34px * var(--level)) calc(10px * var(--level)) var(--plasma),
+    inset 0 0 calc(4px + 10px * var(--level)) var(--plasma-soft);
+  transform: scale(calc(1 + 0.08 * var(--level)));
+}
+
+#micToggle { position: fixed; right: var(--right); bottom: var(--bottom); }
+
+.numbers {
+  position: fixed;
+  left: var(--left);
+  bottom: var(--bottom);
+  font-size: 0.9375rem;
+}
+.numbers summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--panel);
+  cursor: pointer;
+  list-style: none;
+}
+.numbers summary::-webkit-details-marker { display: none; }
+.numbers dl {
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 0;
+  display: grid;
+  gap: 0.6rem;
+  width: max-content;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+#message {
+  position: fixed;
+  top: calc(var(--top) + 4.5rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 2rem));
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: rgba(7, 6, 10, 0.92);
+  font-size: 0.9375rem;
+  transform: translateX(-50%);
+}
+
+/* when the hole cannot be drawn */
+#fallback {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: var(--top) var(--right) calc(var(--bottom) + 1rem) clamp(1.25rem, 7vw, 7rem);
+  background: linear-gradient(transparent 30%, rgba(3, 3, 8, 0.92) 75%), var(--space) url('/poster.jpg') center / cover;
+}
+#fallback h2 { font-size: clamp(1.9rem, 1.5rem + 2vw, 3rem); line-height: 1.1; }
+#fallback p { max-width: 34rem; }
+
+/* help */
+dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--night);
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(3, 3, 8, 0.6); }
+dialog h2:focus { outline: none; }
+dialog h2 { margin-bottom: 0.75rem; font-size: 1.9rem; line-height: 1.15; }
+dialog h3 { margin: 1.5rem 0 0.35rem; font-size: 1rem; font-weight: 600; }
+dialog p + p { margin-top: 0.75rem; }
+dialog form { margin-top: 1.5rem; }
+.keys { display: grid; gap: 0.9rem; margin-top: 1.5rem; }
+.keys dt { color: var(--plasma-soft); font-size: 1rem; }
+
+/* upright screens: the hole sits above, the words below */
+@media (max-aspect-ratio: 21/20) {
+  #intro {
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: var(--top) max(1.25rem, var(--right)) calc(var(--bottom) + 0.5rem) max(1.25rem, var(--left));
+    background: linear-gradient(transparent 38%, rgba(3, 3, 8, 0.82) 62%);
+  }
+}
+
+/* narrow screens: the feed button sits above the two small ones, the numbers below the readout */
+@media (max-width: 40rem) {
+  .controls { bottom: calc(var(--bottom) + 3.25rem); }
+}
+@media (max-width: 40rem), (max-height: 30rem) {
+  .numbers dl { position: fixed; top: calc(var(--top) + 4rem); bottom: auto; left: var(--left); }
+}
+
+/* short screens, such as a phone on its side */
+@media (max-height: 30rem) {
+  #intro { gap: 0.8rem; }
+  #intro h1 { font-size: 2.4rem; }
+  .disc { width: 3.25rem; height: 3.25rem; }
+  .controls { gap: 0.3rem; }
+  .numbers dl { grid-template-columns: auto auto; column-gap: 1.5rem; }
+  #intro > * { max-width: 21rem; }
+}
+
+/* so short that the message would cover the button it talks about */
+@media (max-height: 22rem) {
+  #message { top: 0.5rem; z-index: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .disc { transform: none; }
+}

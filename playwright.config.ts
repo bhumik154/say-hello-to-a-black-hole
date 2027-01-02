@@ -5,11 +5,12 @@ const ci = !!process.env.CI;
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  workers: 3,
+  workers: ci ? 3 : 4,
   forbidOnly: ci,
   reporter: 'list',
   timeout: 120_000,
   use: {
+    actionTimeout: 10_000,
     baseURL: 'http://localhost:3061',
     viewport: { width: 400, height: 300 },
     // Real Chrome. Playwright's default headless shell has no microphone support.

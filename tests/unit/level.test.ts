@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { feedingStrength, median, rms } from '../../src/audio/level';
+import { NoiseFloor, feedingStrength, median, rms } from '../../src/audio/level';
 
 describe('microphone level', () => {
   test('loudness of silence is zero and of a full sine is 1/sqrt(2)', () => {
@@ -30,5 +30,29 @@ describe('feeding strength', () => {
   });
   test('a perfectly silent room does not make it infinitely sensitive', () => {
     expect(feedingStrength(0.001, 0)).toBeLessThan(0.1);
+  });
+});
+
+describe('a moving room level', () => {
+  const follow = (floor: NoiseFloor, level: number, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) floor.follow(level, 1 / 60);
+    return floor.level;
+  };
+
+  test('talking while the room is measured does no harm: the first pause corrects it', () => {
+    const floor = new NoiseFloor(0.2);
+    expect(follow(floor, 0.01, 2)).toBeLessThan(0.011);
+  });
+  test('a long loud hello still counts as loud after 20 seconds', () => {
+    const floor = new NoiseFloor(0.01);
+    expect(feedingStrength(0.2, follow(floor, 0.2, 20))).toBe(1);
+  });
+  test('a fan that stays on stops feeding the hole within a minute', () => {
+    const floor = new NoiseFloor(0.01);
+    expect(feedingStrength(0.03, floor.level)).toBeGreaterThan(0);
+    expect(feedingStrength(0.03, follow(floor, 0.03, 60))).toBe(0);
+  });
+  test('a muted microphone does not make it infinitely sensitive', () => {
+    expect(follow(new NoiseFloor(0.01), 0, 60)).toBeGreaterThan(0);
   });
 });
