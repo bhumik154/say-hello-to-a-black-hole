@@ -91,15 +91,6 @@ export class Mic {
     return this.ear?.hear(this.level(), dt) ?? 0;
   }
 
-  /** TEMPORARY, for the ?mic readout: loudness in decibels, and what the browser does to the sound. */
-  report(): string {
-    const decibels = (x: number) => `${(20 * Math.log10(Math.max(x, 1e-6))).toFixed(0)} dB`;
-    const made = this.stream?.getAudioTracks()[0]?.getSettings();
-    if (!this.ear || !made) return 'mic off';
-    return `sound ${decibels(this.level())}, room ${decibels(this.ear.floor.level)}, boost ${String(made.autoGainControl)}, `
-      + `noise removal ${String(made.noiseSuppression)}, echo removal ${String(made.echoCancellation)}`;
-  }
-
   private level(): number {
     if (!this.analyser) return 0;
     this.analyser.getFloatTimeDomainData(this.samples);
