@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CLOSEST, COMFORT_RATIO, FIELD_OF_VIEW, followDistance, orbit, startDistance } from '../app/camera';
+import { LOOKS, type Look } from '../app/look';
 import { LADDER, pixelRatio } from '../app/quality';
 import { QUALITY } from '../physics/geodesic';
 import { drawSky, HEADROOM, skySize } from './sky';
@@ -77,6 +78,10 @@ export class BlackHoleScene {
     const canvas = this.renderer.domElement;
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
+  }
+
+  set look(look: Look) {
+    this.tracer.heat = LOOKS[look];
   }
 
   /** Turns slowly by itself, for the intro. */

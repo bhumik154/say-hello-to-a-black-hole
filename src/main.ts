@@ -10,6 +10,7 @@ import { BlackHoleScene } from './render/scene';
 import { createControls } from './ui/controls';
 import { byId } from './ui/dom';
 import { createHud } from './ui/hud';
+import { createLookSwitch } from './ui/look';
 import { createScreens, hideFallback, showFallback } from './ui/screens';
 
 function canDraw(): boolean {
@@ -30,6 +31,7 @@ function start() {
   const safetyNet = new SafetyNet();
   const screens = createScreens();
   const updateHud = createHud();
+  createLookSwitch((look) => { scene.look = look; });
   let state: AppState = initial;
   let stopped = false;
   let last = performance.now();

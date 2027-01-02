@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { LOOKS } from '../app/look';
 import { seeded } from '../app/random';
 import { glowTable, visible } from '../physics/blackbody';
 import { heating } from '../physics/disk';
@@ -14,12 +15,6 @@ const TILT = THREE.MathUtils.degToRad(18);
 
 /** Temperatures covered by the colour table. Must match disk.glsl. */
 const GLOW = { entries: 512, coolest: 800, hottest: 40000 };
-
-/**
- * Shown temperature of the hottest ring. Artistic: this hole's real gas would
- * shine in gamma rays. Differences across the disk are calculated.
- */
-export const DISK_KELVIN = 6500;
 
 /** Brightness on screen of the hottest ring at rest, before the shift. */
 const EXPOSURE = 0.75;
@@ -79,7 +74,7 @@ export class Tracer extends Pass {
     super();
     this.uniforms.uStreaks.value = streakTexture(Math.min(anisotropy, 4));
     this.quality = QUALITY.medium;
-    this.heat = DISK_KELVIN;
+    this.heat = LOOKS.gold;
     this.passes = [{}, { FINE_PARTS: '' }].map((defines) => new FullScreenQuad(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: this.uniforms, defines,
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',

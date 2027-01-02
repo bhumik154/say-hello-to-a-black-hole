@@ -23,6 +23,22 @@ async function brightness<Names extends string>(page: Page, boxes: Record<Names,
   }, [shot, boxes as Record<string, Box>] as const) as Promise<Record<Names, number>>;
 }
 
+/** How much more red than blue there is in the disk: 1 is neutral. */
+async function warmth(page: Page): Promise<number> {
+  const shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ([shot, [l, t, r, b]]) => {
+    const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    if (!pen) throw new Error('no canvas');
+    pen.drawImage(image, 0, 0);
+    const { data } = pen.getImageData(l * image.width, t * image.height, (r - l) * image.width, (b - t) * image.height);
+    let red = 0, blue = 0;
+    for (let i = 0; i < data.length; i += 4) { red += data[i] ?? 0; blue += data[i + 2] ?? 0; }
+    return red / blue;
+  }, [shot, RIGHT] as const);
+}
+
 const SHADOW: Box = [0.515, 0.41, 0.545, 0.47];
 const LEFT: Box = [0.22, 0.35, 0.42, 0.72];
 const RIGHT: Box = [0.6, 0.25, 0.8, 0.6];
@@ -68,4 +84,31 @@ test('the same sky comes back after the graphics were lost', async ({ page }) =>
   // not exactly 1: the hole shrinks meanwhile, and bends less starlight out of this corner
   expect(after.sky / before.sky).toBeGreaterThan(0.85);
   expect(after.sky / before.sky).toBeLessThan(1.2);
+});
+
+test('the disk can be gold or white, and the choice is remembered', async ({ page }) => {
+  const problems = complaints(page);
+  const choice = (name: string) => page.getByRole('group', { name: 'Disk colour' }).getByRole('button', { name });
+  await withoutMic(page);
+  await page.waitForTimeout(1500);
+  await expect(choice('Gold')).toHaveAttribute('aria-pressed', 'true');
+  const gold = await warmth(page);
+  expect(gold).toBeGreaterThan(1.8);
+
+  await choice('White').click();
+  await expect(choice('White')).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice('Gold')).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(1200);
+  const white = await warmth(page);
+  expect(white).toBeLessThan(0.8 * gold);
+
+  await page.keyboard.down('Space'); // still feeds, rather than pressing the switch again
+  await expect(page.locator('#status')).toHaveText('Feeding');
+  await page.keyboard.up('Space');
+
+  await withoutMic(page);
+  await expect(choice('White')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(1500);
+  expect(await warmth(page)).toBeLessThan(0.8 * gold);
+  expect(problems).toEqual([]);
 });
