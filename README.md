@@ -1,8 +1,8 @@
 # Say Hello to a Black Hole
 
 A black hole in your browser that you feed with your voice. Make noise and it
-grows. Go quiet and Hawking radiation slowly boils it away. You see its last
-moments in slow motion, and then how long it lived and what you gave it.
+grows. Go quiet and Hawking radiation slowly boils it away. Then you see
+how long it lived and what you gave it.
 
 **Live:** https://say-hello-to-a-black-hole.vercel.app
 
@@ -52,7 +52,7 @@ npm run dev
 - **Evaporation.** Mass follows `dM/dt = -ħc⁴ / (15360πG²M²)`, solved exactly at
   each step. The starting hole weighs 800,000 kg, which lasts 43 seconds with no
   speeding up. The formula is the textbook one, for a hole that gives off only
-  light. Only the last second and a half is shown slower than it would happen.
+  light.
 - **The summary.** How long it lived by its own clock, and the energy it gave off:
   everything it ever held, times the speed of light squared.
 

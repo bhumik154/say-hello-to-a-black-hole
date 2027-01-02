@@ -94,6 +94,6 @@ for (const [name, width, height] of [['a tiny window', 400, 300], ['a small phon
     await visible(['Pause', '1x', '10x', '60x'].map(String));
     await page.getByRole('button', { name: '60x' }).click();
     await expect(page.getByRole('button', { name: 'Make a new one' })).toBeInViewport({ ratio: 1, timeout: 60_000 });
-    await expect(page.getByRole('heading', { name: 'It is gone' })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#summaryTitle')).toBeInViewport({ ratio: 1 });
   });
 }

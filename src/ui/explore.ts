@@ -39,7 +39,7 @@ export function createExplore(time: TimeControl, changed: () => void) {
   return {
     get open() { return !panel.hidden; },
     close: () => toggle(false),
-    /** @param pace how fast time really runs, which is slower near the end */
+    /** @param pace how fast time really runs, which comes back to normal near the end */
     show(pace: number) {
       for (const { speed, button } of buttons) {
         const pressed = String(speed === time.speed);
@@ -47,8 +47,7 @@ export function createExplore(time: TimeControl, changed: () => void) {
       }
       const text = pace === 0 ? 'Time stands still'
         : pace === 1 ? 'Normal speed'
-        : pace > 1 ? `Now ${Math.round(pace)} times faster`
-        : `Now ${Math.max(Math.round(1 / pace), 2)} times slower`;
+        : `Now ${pace < 10 ? pace.toFixed(1) : Math.round(pace)} times faster`;
       if (now.textContent !== text) now.textContent = text;
     },
   };

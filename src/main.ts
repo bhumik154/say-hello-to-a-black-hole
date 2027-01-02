@@ -6,7 +6,7 @@ import { Hole, START_MASS } from './app/hole';
 import { FixedStep, FrameMeter } from './app/loop';
 import { SafetyNet, shouldDraw } from './app/quality';
 import { initial, next, type AppEvent, type AppState } from './app/state';
-import { pace, pictureSpeed, TimeControl } from './app/time';
+import { pace, TimeControl } from './app/time';
 import { Mic } from './audio/mic';
 import { lifetime } from './physics/hawking';
 import { BlackHoleScene } from './render/scene';
@@ -131,7 +131,7 @@ function start() {
     controls.show(feeding);
     scene.steer(controls.steering(), dt);
     scene.render(dt, hole.mass / START_MASS, {
-      fed: hole.fed, speed: pictureSpeed(speed()), gone, flash: stillness.matches ? 0 : flash(goneFor),
+      fed: hole.fed, gone, flash: stillness.matches ? 0 : flash(goneFor),
     });
     explore.show(speed());
     updateHud(hole, state.mic, time.speed, speed(), meter.fps);

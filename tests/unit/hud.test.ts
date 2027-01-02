@@ -12,11 +12,9 @@ test.each([
   ['the room is silent', alive, 'on', 1, 1, 'Evaporating. Make some noise'],
   ['nobody is feeding it', alive, 'off', 1, 1, 'Evaporating. Hold the button to feed it'],
   ['no voice could save it any more', { ...alive, doomed: true, accretion: 26000 }, 'on', 1, 1, 'Too small to save now'],
-  ['the end is slowed down', { ...alive, doomed: true }, 'on', 1, 0.5, 'Slowed down so you can see the end'],
   ['time is paused', alive, 'on', 0, 0, 'Paused. Hold the button to go on'],
   ['time runs faster', alive, 'on', 10, 10, '10 times faster. Hold the button to go back'],
-  ['faster time brakes for the end', { ...alive, doomed: true }, 'on', 60, 12, 'Slowing down for the end'],
-  ['faster time has become slow motion', { ...alive, doomed: true }, 'on', 60, 0.5, 'Slowed down so you can see the end'],
+  ['faster time brakes for the end', { ...alive, doomed: true }, 'on', 60, 12, 'Back to normal speed for the end'],
 ] as const)('says so when %s', (_when, hole, mic, speed, pace, text) => {
   expect(statusText(hole, mic, speed, pace)).toBe(text);
 });

@@ -2,27 +2,18 @@
 export const SPEEDS = [0, 1, 10, 60] as const;
 export type Speed = (typeof SPEEDS)[number];
 
-/** Seconds before the end at which time starts to slow down. */
-export const FINALE = 1.5;
-
-/** How slow it gets at the very end. */
-export const SLOWEST = 1 / 60;
+/** Seconds of watching, more or less, in which fast time comes back to normal. */
+export const BRAKING = 1.5;
 
 /**
  * Seconds of the hole's time in one second of watching.
  *
- * Near the end it is proportional to the time left. That makes the hole shrink
- * by the same fraction each second, where it would otherwise go in a blink.
+ * Fast time eases back to normal before the end, or the hole would be gone
+ * between two frames. It is never slower than real.
  *
  * @param left seconds the hole still has
  */
-export const pace = (speed: Speed, left: number) => Math.min(speed, Math.max(left / FINALE, SLOWEST));
-
-/**
- * How fast the gas and the jets move on screen, next to normal. Artistic, as
- * their speed always is. Never above 1, because faster gas would flicker.
- */
-export const pictureSpeed = (hole: number) => (hole === 0 ? 1 : Math.min(Math.max(hole, 0.25), 1));
+export const pace = (speed: Speed, left: number) => Math.min(speed, Math.max(left / BRAKING, 1));
 
 /** The speed the visitor chose, and what changes it. */
 export class TimeControl {

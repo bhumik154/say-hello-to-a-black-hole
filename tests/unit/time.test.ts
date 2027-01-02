@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Hole, MASS_LIMIT, START_MASS } from '../../src/app/hole';
 import { FixedStep } from '../../src/app/loop';
-import { FINALE, pace, pictureSpeed, SLOWEST, TimeControl, type Speed } from '../../src/app/time';
+import { BRAKING, pace, TimeControl, type Speed } from '../../src/app/time';
 import { lifetime } from '../../src/physics/hawking';
 
 /** Runs a whole life the way the page does, and says how long it took to watch. */
@@ -10,16 +10,12 @@ function watch(speed: Speed, fps: number, mass = START_MASS) {
   hole.begin();
   hole.mass = mass;
   const clock = new FixedStep(1 / 120);
-  let seconds = 0, finale = 0;
+  let seconds = 0;
   while (hole.phase === 'alive') {
-    for (let i = clock.advance(1 / fps); i > 0; i--) {
-      const left = lifetime(hole.mass);
-      hole.step(clock.seconds * pace(speed, left), 0);
-    }
+    for (let i = clock.advance(1 / fps); i > 0; i--) hole.step(clock.seconds * pace(speed, lifetime(hole.mass)), 0);
     seconds += 1 / fps;
-    if (lifetime(hole.mass) < FINALE) finale += 1 / fps;
   }
-  return { hole, seconds, finale };
+  return { hole, seconds };
 }
 
 describe('the speed of time', () => {
@@ -27,19 +23,19 @@ describe('the speed of time', () => {
     for (const speed of [0, 1, 10, 60] as const) expect(pace(speed, 1000)).toBe(speed);
   });
 
-  test('slows down for the end without a jump', () => {
-    expect(pace(1, FINALE)).toBe(1);
-    expect(pace(1, FINALE * 0.999)).toBeCloseTo(0.999, 6);
-    expect(pace(1, 0)).toBe(SLOWEST);
-    expect(pace(60, 0)).toBe(SLOWEST);
+  test('is never slower than real, up to the very end', () => {
+    for (const left of [100, 1.5, 0.1, 0.001, 0]) expect(pace(1, left)).toBe(1);
+    expect(pace(60, 0)).toBe(1);
+  });
+
+  test('comes back to normal for the end, without a jump', () => {
+    expect(pace(10, BRAKING * 10)).toBe(10);
+    expect(pace(10, BRAKING * 9.99)).toBeCloseTo(9.99, 6);
+    expect(pace(10, BRAKING)).toBe(1);
   });
 
   test('stands still when paused, even at the very end', () => {
     expect(pace(0, 0)).toBe(0);
-  });
-
-  test.each([30, 60, 120])('the last moments take about 7.6 s to watch at %i frames a second', (fps) => {
-    expect(Math.abs(watch(1, fps).finale - 7.6)).toBeLessThan(0.2);
   });
 
   for (const speed of [1, 10, 60] as const) {
@@ -48,25 +44,11 @@ describe('the speed of time', () => {
     });
   }
 
-  test('a full hole can be seen to its end in about half a minute', () => {
+  test('at 1x it takes 43 s to watch, and a full hole at 60x about half a minute', () => {
+    expect(watch(1, 60).seconds).toBeCloseTo(lifetime(START_MASS), 1);
     const { seconds } = watch(60, 60, MASS_LIMIT);
-    expect(seconds).toBeGreaterThan(28);
-    expect(seconds).toBeLessThan(36);
-  });
-});
-
-describe('the speed of the picture', () => {
-  // Faster gas would flicker, which can trigger seizures.
-  test('never goes above normal', () => {
-    expect(pictureSpeed(60)).toBe(1);
-    expect(pictureSpeed(1)).toBe(1);
-  });
-  test('slows down with time, but never looks frozen', () => {
-    expect(pictureSpeed(0.5)).toBe(0.5);
-    expect(pictureSpeed(SLOWEST)).toBe(0.25);
-  });
-  test('goes on while the hole is paused, so there is something to look at', () => {
-    expect(pictureSpeed(0)).toBe(1);
+    expect(seconds).toBeGreaterThan(20);
+    expect(seconds).toBeLessThan(32);
   });
 });
 

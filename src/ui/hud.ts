@@ -16,8 +16,7 @@ export function statusText(
   if (hole.phase === 'ended') return 'Gone';
   if (mic === 'calibrating') return 'Measuring the room. Stay quiet';
   if (speed === 0) return 'Paused. Hold the button to go on';
-  if (pace < 1) return 'Slowed down so you can see the end';
-  if (pace < speed) return 'Slowing down for the end';
+  if (pace < speed) return 'Back to normal speed for the end';
   if (speed > 1) return `${speed} times faster. Hold the button to go back`;
   if (hole.doomed) return 'Too small to save now';
   if (hole.full) return 'Full. It cannot take any more';

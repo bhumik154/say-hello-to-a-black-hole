@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { START_MASS } from '../../src/app/hole';
-import { flash, FLASH_SECONDS, summarise, worldYears } from '../../src/app/ending';
+import { farewells, FAREWELLS, flash, FLASH_SECONDS, summarise, worldYears } from '../../src/app/ending';
+import { seeded } from '../../src/app/random';
 import { lifetime } from '../../src/physics/hawking';
 
 const NATURAL = lifetime(START_MASS);
@@ -21,6 +22,24 @@ describe('the summary', () => {
   });
   test('energy is mass times the speed of light squared, over 592 EJ a year', () => {
     expect(worldYears(START_MASS)).toBeCloseTo((8e5 * 299792458 ** 2) / 592e18, 9);
+  });
+});
+
+describe('the line at the end', () => {
+  test('is another one every time, until all have been used', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const next = farewells(seeded(seed));
+      const first = FAREWELLS.map(next);
+      expect(new Set(first).size).toBe(FAREWELLS.length);
+      // and the next round does not start with the line that was just there
+      expect(next()).not.toBe(first.at(-1));
+    }
+  });
+  test('comes in another order on another visit', () => {
+    expect(FAREWELLS.map(farewells(seeded(1)))).not.toEqual(FAREWELLS.map(farewells(seeded(2))));
+  });
+  test('has no long dashes', () => {
+    expect(FAREWELLS.join()).not.toMatch(/[\u2013\u2014]/);
   });
 });
 

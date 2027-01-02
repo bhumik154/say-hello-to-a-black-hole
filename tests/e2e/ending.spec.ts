@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { complaints, mass, status, withoutMic } from './page';
 
-const summary = (page: Page) => page.getByRole('region', { name: 'It is gone' });
+const summary = (page: Page) => page.locator('#summary');
 const again = (page: Page) => page.getByRole('button', { name: 'Make a new one' });
 
 /** Runs the hole to its end as fast as the page allows. */
@@ -10,16 +10,19 @@ async function hurry(page: Page) {
   await page.getByRole('button', { name: '60x' }).click();
 }
 
-test('it ends in slow motion, tells how it went, and waits', async ({ page }) => {
+test('it slows back to normal for the end, tells how it went, and waits', async ({ page }) => {
   const problems = complaints(page);
   await withoutMic(page);
   await hurry(page);
-  await expect(status(page)).toHaveText('Slowed down so you can see the end', { timeout: 60_000 });
+  await expect(status(page)).toHaveText('Back to normal speed for the end', { timeout: 60_000 });
   await expect(summary(page)).toBeVisible({ timeout: 60_000 });
   await expect(summary(page)).toContainText('43 s');
   await expect(summary(page)).toContainText('Nothing. You left it alone');
   await expect(summary(page)).toContainText('121 years');
-  await expect(page.getByRole('heading', { name: 'It is gone' })).toBeFocused();
+  const title = page.locator('#summaryTitle');
+  await expect(title).toBeFocused();
+  const line = (await title.textContent()) ?? '';
+  await expect(page.getByRole('region', { name: line })).toBeVisible();
 
   await page.waitForTimeout(3000);
   await expect(summary(page)).toBeVisible();
@@ -28,6 +31,12 @@ test('it ends in slow motion, tells how it went, and waits', async ({ page }) =>
   await expect.poll(() => mass(page)).toBeGreaterThan(700_000);
   await expect(page.getByRole('button', { name: 'Hold to feed' })).toBeFocused();
   await expect(status(page)).toHaveText('Evaporating. Hold the button to feed it');
+
+  // the next hole goes with another line
+  await hurry(page);
+  await expect(summary(page)).toBeVisible({ timeout: 60_000 });
+  await expect(title).not.toHaveText(line);
+  await expect(title).not.toBeEmpty();
   expect(problems).toEqual([]);
 });
 
@@ -69,7 +78,7 @@ test('exploring pauses the hole, by keyboard alone', async ({ page }) => {
 test('the help also holds up the ending', async ({ page }) => {
   await withoutMic(page);
   await hurry(page);
-  await expect(status(page)).toHaveText('Slowed down so you can see the end', { timeout: 60_000 });
+  await expect(status(page)).toHaveText('Back to normal speed for the end', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Help' }).click();
   const left = await page.locator('#timeLeft').textContent();
   await page.waitForTimeout(2500);
@@ -81,7 +90,7 @@ test('the help also holds up the ending', async ({ page }) => {
 test('losing the graphics during the ending holds it up, and it carries on after', async ({ page }) => {
   await withoutMic(page);
   await hurry(page);
-  await expect(status(page)).toHaveText('Slowed down so you can see the end', { timeout: 60_000 });
+  await expect(status(page)).toHaveText('Back to normal speed for the end', { timeout: 60_000 });
   await page.evaluate(() => {
     const gl = document.querySelector<HTMLCanvasElement>('#app canvas')?.getContext('webgl2');
     const extension = gl?.getExtension('WEBGL_lose_context');

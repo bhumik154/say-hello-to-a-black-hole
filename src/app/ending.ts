@@ -19,6 +19,27 @@ export function summarise({ lived, eaten, heaviest }: Life) {
   };
 }
 
+/** One of these for every hole that goes. */
+export const FAREWELLS = [
+  'Boooooomm, it\'s gone', 'And there it vaporizes', 'Did you see that?', 'Woah, it\'s gone',
+  'Boom, it\'s gone', 'There it goes', 'Poof, it\'s gone', 'Blink and you missed it',
+  'Whoosh, it\'s gone', 'Nothing left but stars', 'Kaboom, it\'s gone', 'And that was that',
+  'Pop, it\'s gone', 'Say goodbye to a black hole',
+] as const;
+
+/** @returns a function that gives another line each time, and repeats none until all have been used */
+export function farewells(random: () => number = Math.random): () => string {
+  let left: string[] = [];
+  let last = '';
+  return () => {
+    if (!left.length) left = [...FAREWELLS];
+    const choices = left.filter((line) => line !== last);
+    last = choices[Math.floor(random() * choices.length)] ?? FAREWELLS[0];
+    left = left.filter((line) => line !== last);
+    return last;
+  };
+}
+
 /** Seconds from dark to dark. */
 export const FLASH_SECONDS = 1.6;
 const SWELL = 0.4;

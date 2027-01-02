@@ -54,8 +54,6 @@ export function streakTexture(anisotropy: number) {
 export interface Moment {
   /** extra gas falling in, as a multiple of the resting flow */
   fed: number;
-  /** how fast the gas and the jets move, where 1 is normal */
-  speed: number;
   gone: boolean;
   /** 0 to 1 */
   flash: number;
@@ -126,7 +124,7 @@ export class Tracer extends Pass {
   }
 
   /** @param radius hole radius, in the same units as the camera position */
-  update(dt: number, camera: THREE.PerspectiveCamera, radius: number, { fed, speed, gone, flash }: Moment): void {
+  update(dt: number, camera: THREE.PerspectiveCamera, radius: number, { fed, gone, flash }: Moment): void {
     const u = this.uniforms;
     camera.updateMatrixWorld();
     u.uEye.value.copy(camera.position).divideScalar(radius).applyMatrix4(this.toDisk);
@@ -144,8 +142,8 @@ export class Tracer extends Pass {
     const kelvin = Math.exp(this.heat.step(dt));
     u.uKelvin.value = kelvin * heating(fed);
     u.uExposure.value = (EXPOSURE * WHITE) / visible(kelvin)[1]; // follows, as on a camera
-    u.uJetTime.value = (u.uJetTime.value + dt * speed) % (20 * Math.PI); // a whole number of turns of both waves
-    this.orbits += dt * speed * ORBIT_SPEED * Math.min(1 / radius, TOP_SPEED);
+    u.uJetTime.value = (u.uJetTime.value + dt) % (20 * Math.PI); // a whole number of turns of both waves
+    this.orbits += dt * ORBIT_SPEED * Math.min(1 / radius, TOP_SPEED);
     u.uFlow.value.forEach((layer, i) => {
       const turns = this.orbits / LAYER_LIFE + i / 2;
       const cycle = Math.floor(turns), age = turns - cycle;

@@ -112,8 +112,7 @@ dd { font-variant-numeric: tabular-nums; }
 .readout dd { font: 380 clamp(1.3rem, 1rem + 1.4vw, 1.9rem)/1.2 var(--display); font-variant-numeric: tabular-nums lining-nums; }
 
 .corner { position: fixed; top: var(--top); right: var(--right); display: flex; gap: 0.6rem; }
-.openers { display: flex; gap: 0.6rem; }
-/* nothing left to feed, to slow down or to measure */
+/* nothing left to feed, to speed up or to measure */
 .gone :is(.controls, .numbers, #exploreOpen) { visibility: hidden; }
 
 /* gold or white gas */
@@ -357,7 +356,6 @@ dialog form { margin-top: 1.5rem; }
 @media (max-width: 40rem) {
   /* Help on top, the other two below, so that the readout has the first row to itself */
   .corner { display: grid; grid-template-columns: auto auto; justify-items: end; justify-content: end; }
-  .openers { display: contents; }
   #helpOpen { grid-area: 1 / 1 / 2 / 3; }
   .controls { bottom: calc(var(--bottom) + 3.25rem); }
 }
