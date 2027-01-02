@@ -29,6 +29,7 @@ npm run dev
 |---|---|
 | `npm test` | Unit tests, including the physics against the reference |
 | `npm run test:e2e` | Browser tests. Needs Chrome, and `npm run build` first |
+| `npm run test:gpu` | Runs the shaders on the graphics chip and checks their numbers against the reference. Needs Chrome and a build |
 | `npm run typecheck`, `npm run lint` | Static checks |
 | `npm run build` | Production build in `dist/` |
 | `npm run reference` | Recompute the physics reference. Needs Python and `validation/requirements.txt` |

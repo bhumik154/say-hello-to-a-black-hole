@@ -3,7 +3,11 @@ import { defineConfig } from '@playwright/test';
 const ci = !!process.env.CI;
 
 export default defineConfig({
-  testDir: 'tests/e2e',
+  projects: [
+    { name: 'app', testDir: 'tests/e2e' },
+    // the shaders themselves, on a bench that is not part of the site
+    { name: 'gpu', testDir: 'tests/gpu' },
+  ],
   fullyParallel: true,
   workers: ci ? 3 : 4,
   forbidOnly: ci,
@@ -22,5 +26,8 @@ export default defineConfig({
         : ['--use-fake-device-for-media-stream'],
     },
   },
-  webServer: { command: 'npm run preview', port: 3061, reuseExistingServer: !ci },
+  webServer: [
+    { command: 'npm run preview', port: 3061, reuseExistingServer: !ci },
+    { command: 'npm run dev', port: 3060, reuseExistingServer: !ci },
+  ],
 });

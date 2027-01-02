@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-from mpmath import acos, asin, cos, findroot, mp, mpf, pi, quad, sin, sqrt
+from mpmath import acos, asin, atan2, cos, exp, findroot, mp, mpf, pi, quad, sin, sqrt
 
 mp.dps = 30
 OUT = Path(__file__).with_name("fixtures.json")
@@ -70,6 +70,65 @@ def escape_angle(r_cam, view_angle):
     """
     b = mpf(r_cam) * sin(mpf(view_angle)) / sqrt(f(r_cam))
     return b, swept_angle(b, r_cam) + swept_angle(b, None)
+
+
+def path_from_camera(r_cam, elevation, view_angle, roll):
+    """Where a camera ray meets the disk plane, and where it ends up.
+
+    The camera sits `elevation` above the plane y = 0, at (0, sin, cos) r_cam.
+    It looks `view_angle` away from the hole, `roll` round from straight up
+    towards +x. Light stays in one plane through the hole, so the crossings
+    follow from the swept angle alone.
+    """
+    e, a, w = mpf(elevation), mpf(view_angle), mpf(roll)
+    out = (mpf(0), sin(e), cos(e))
+    side = (sin(w), cos(w) * cos(e), -cos(w) * sin(e))
+    b = mpf(r_cam) * sin(a) / sqrt(f(r_cam))
+    inward = swept_angle(b, r_cam)
+    total = inward + swept_angle(b, None)
+    # out.y cos(phi) + side.y sin(phi) = 0
+    phi = atan2(-out[1], side[1]) % pi
+    crossings = []
+    while phi < total:
+        target = abs(phi - inward)
+        # solved for 1/r, between almost infinity and almost the turning point
+        u = findroot(lambda v: swept_angle(b, 1 / v) - target,
+                     (mpf(10) ** -9, (1 - mpf(10) ** -12) / turning_point(b)), solver="anderson", tol=mpf(10) ** -36)
+        r = 1 / u
+        x, z = (out[i] * cos(phi) + side[i] * sin(phi) for i in (0, 2))
+        crossings.append({"r": r, "x": r * x, "z": r * z})
+        phi += pi
+    return {"rCam": mpf(r_cam), "elevation": e, "viewAngle": a, "roll": w, "crossings": crossings,
+            "leaves": [out[i] * cos(total) + side[i] * sin(total) for i in range(3)]}
+
+
+def eye(nm):
+    """CIE 1931 response of the eye (Wyman, Sloan and Shirley 2013, multi-lobe fit)."""
+    def lobe(peak, height, left, right):
+        return height * exp(-((nm - peak) * (left if nm < peak else right)) ** 2 / 2)
+    num = mpf
+    return (
+        lobe(num("599.8"), num("1.056"), num("0.0264"), num("0.0323"))
+        + lobe(num("442.0"), num("0.362"), num("0.0624"), num("0.0374"))
+        + lobe(num("501.1"), num("-0.065"), num("0.0490"), num("0.0382")),
+        lobe(num("568.8"), num("0.821"), num("0.0213"), num("0.0247"))
+        + lobe(num("530.9"), num("0.286"), num("0.0613"), num("0.0322")),
+        lobe(num("437.0"), num("1.217"), num("0.0845"), num("0.0278"))
+        + lobe(num("459.0"), num("0.681"), num("0.0385"), num("0.0725")),
+    )
+
+
+def glow(kelvin):
+    """Visible light of a blackbody as CIE X, Y, Z, in W m^-2 sr^-1 times the eye's response."""
+    h = 2 * pi * HBAR
+    def part(i):
+        def radiance(nm):
+            metres = nm * mpf("1e-9")
+            planck = 2 * h * C**2 / metres**5 / (exp(h * C / (metres * K_B * mpf(kelvin))) - 1)
+            return planck * eye(nm)[i] * mpf("1e-9")
+        # split where the fitted lobes change shape
+        return quad(radiance, [360, 437, 442, 459, 501.1, 530.9, 568.8, 599.8, 700, 830])
+    return {"kelvin": mpf(kelvin), "xyz": [part(i) for i in range(3)]}
 
 
 def dot(r, a, b):
@@ -148,6 +207,16 @@ def build():
             for b in ("2.7", "3", "4", "6", "10", "50")
         ],
         "rays": rays,
+        "paths": [
+            path_from_camera(r_cam, mpf(e) * pi / 180, mpf(a) * pi / 180, mpf(w) * pi / 180)
+            for r_cam, e, a, w in (
+                ("21.6", "13", "8", "0"), ("21.6", "13", "10", "25"), ("21.6", "13", "15", "180"),
+                ("21.6", "5", "7.5", "10"), ("21.6", "5", "9", "170"), ("21.6", "60", "12", "75"),
+                ("21.6", "88", "20", "-120"), ("12.5", "13", "14", "-40"), ("12.5", "30", "25", "140"),
+                ("60", "13", "3", "0"), ("60", "40", "6", "200"),
+            )
+        ],
+        "glow": [glow(t) for t in ("1500", "2500", "4500", "6500", "9000", "13000")],
         "diskShift": [
             {"r": mpf(r), "bz": mpf(b), "rCam": mpf("21.6"), "g": disk_shift(mpf(r), mpf(b), mpf("21.6"))}
             for r in ("3", "5", "11.25")

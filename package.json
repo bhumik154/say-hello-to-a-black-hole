@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=app",
+    "test:gpu": "playwright test --project=gpu",
     "reference": "python validation/reference.py",
     "reference:check": "python validation/reference.py --check"
   },
