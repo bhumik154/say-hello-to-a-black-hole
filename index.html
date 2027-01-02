@@ -32,12 +32,29 @@
       <div><dt>Time left</dt><dd id="timeLeft">43 s</dd></div>
     </dl>
     <div class="corner">
+      <button id="exploreOpen" class="button quiet" type="button" aria-expanded="false" aria-controls="explore">Explore</button>
       <div class="look" role="group" aria-label="Disk colour">
         <button id="lookGold" type="button" aria-pressed="true">Gold</button>
         <button id="lookWhite" type="button" aria-pressed="false">White</button>
       </div>
       <button id="helpOpen" class="button quiet" type="button">Help</button>
     </div>
+
+    <aside id="explore" aria-labelledby="exploreTitle" hidden>
+      <header>
+        <h2 id="exploreTitle" tabindex="-1">Explore</h2>
+        <button id="exploreClose" class="button quiet" type="button">Close</button>
+      </header>
+      <h3 id="timeTitle">Time</h3>
+      <div class="speeds" role="group" aria-labelledby="timeTitle">
+        <button id="speed0" type="button" aria-pressed="false">Pause</button>
+        <button id="speed1" type="button" aria-pressed="true">1x</button>
+        <button id="speed10" type="button" aria-pressed="false">10x</button>
+        <button id="speed60" type="button" aria-pressed="false">60x</button>
+      </div>
+      <p id="speedNow" class="note"></p>
+      <p class="note">Fast time comes back to normal before the end, so you can see it. Your voice feeds the hole at 1x only.</p>
+    </aside>
 
     <div class="controls">
       <p id="status" role="status"></p>
@@ -55,6 +72,18 @@
     </details>
 
     <button id="micToggle" class="button quiet" type="button">Turn on mic</button>
+
+    <section id="summary" aria-labelledby="summaryTitle" hidden>
+      <h2 id="summaryTitle" tabindex="-1"></h2>
+      <dl>
+        <div><dt>It lived for</dt><dd id="lived"></dd></div>
+        <div><dt>You fed it</dt><dd id="fed"></dd></div>
+        <div><dt>Heaviest</dt><dd id="heaviest"></dd></div>
+        <div><dt>Energy it gave off</dt><dd id="energy"></dd></div>
+      </dl>
+      <p class="note"><span class="flashed">The flash was made up. </span>A real hole this small would end in a burst of gamma rays, which nobody can see.</p>
+      <button id="again" class="button primary" type="button">Make a new one</button>
+    </section>
 
     <div id="message" role="alert" hidden>
       <p id="messageText"></p>
@@ -81,9 +110,9 @@
   <h3>The picture</h3>
   <p>For every pixel, your device follows light backwards through the space the hole bends. The dark shadow, the thin ring and the arch over the top all come from that. The left side starts out brighter because the gas there is coming towards you.</p>
   <h3>The numbers</h3>
-  <p>Mass and time left come from Stephen Hawking's 1974 formula, with nothing sped up.</p>
+  <p>Mass and time left come from Stephen Hawking's 1974 formula. At 1x nothing is sped up, and the hole really lasts 43 seconds if you leave it alone.</p>
   <h3>What is made up</h3>
-  <p>The size is not to scale: the real thing would be far smaller than a proton. The jets, the streaks, the choice of gold or white, and how fast sound feeds it are artistic.</p>
+  <p>The size is not to scale: the real thing would be far smaller than a proton. The flash at the end is made up too: a real hole this small would end in a burst of gamma rays. The jets, the streaks, the choice of gold or white, and how fast sound feeds it are artistic.</p>
   <form method="dialog"><button class="button primary">Close</button></form>
 </dialog>
 

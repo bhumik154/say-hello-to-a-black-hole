@@ -8,6 +8,8 @@ uniform samplerCube uSky;
 uniform float uSkyScale;       // undoes the headroom kept for bright stars
 uniform float uSkyLight;
 uniform float uBending;
+uniform bool uGone;            // the hole is no more: stars only
+uniform float uFlash;          // one soft light where it was. Artistic
 
 out vec4 picture;
 
@@ -48,10 +50,27 @@ vec3 trace(vec2 pixel, float rCamera, float pixelAngle) {
   return light;
 }
 
+vec3 emptySky(vec3 straight, float rCamera, float pixelAngle) {
+  Path path;
+  path.direction = straight;
+  path.impact = 1e6; // nothing bends it
+  // a small bright heart in a wide faint halo, like a lamp seen through a lens
+  float away = length(straight + uEye / rCamera) / (0.025 * length(uUp));
+  float light = 5.0 / pow(1.0 + away * away, 1.5) * exp(-0.004 * away * away);
+  return sky(path, rCamera, pixelAngle) + uFlash * glow(uKelvin) * uExposure * light;
+}
+
 void main() {
   float rCamera = length(uEye);
   float pixelAngle = length(uUp) / uSize.y;
   vec3 straight = look(gl_FragCoord.xy);
+  if (uGone) {
+#ifdef FINE_PARTS
+    discard;
+#endif
+    picture = vec4(emptySky(straight, rCamera, pixelAngle), 1.0);
+    return;
+  }
   float impact = length(cross(uEye, straight)) / sqrt(1.0 - 1.0 / rCamera);
   float pixelSize = pixelAngle * rCamera;
 

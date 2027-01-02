@@ -1,8 +1,8 @@
 # Say Hello to a Black Hole
 
 A black hole in your browser that you feed with your voice. Make noise and it
-grows. Go quiet and Hawking radiation slowly boils it away, until it is gone
-and a new one forms.
+grows. Go quiet and Hawking radiation slowly boils it away. Then you see
+how long it lived and what you gave it.
 
 **Live:** https://say-hello-to-a-black-hole.vercel.app
 
@@ -11,6 +11,7 @@ and a new one forms.
 | Feed it | Make noise, hold the button, or hold the space bar |
 | Look around | Drag, or use the arrow keys |
 | Move closer or away | Scroll, pinch, or press + and - |
+| Pause, or run time 10 or 60 times faster | Open Explore |
 
 The microphone is optional. Only its loudness is used, and the site's security
 policy stops the page from opening connections to any server, so the sound
@@ -52,6 +53,8 @@ npm run dev
   each step. The starting hole weighs 800,000 kg, which lasts 43 seconds with no
   speeding up. The formula is the textbook one, for a hole that gives off only
   light.
+- **The summary.** How long it lived by its own clock, and the energy it gave off:
+  everything it ever held, times the speed of light squared.
 
 The shaders are checked on the graphics chip itself against an independent
 high-precision reference in `validation/`.
@@ -66,6 +69,8 @@ high-precision reference in `validation/`.
 
 - How hot the disk looks overall, in gold or white. The real gas would shine in
   gamma rays.
+- The flash at the end. A real hole this small would end in a burst of gamma
+  rays.
 - The jets, the streaks in the gas, the glow, the stars, how fast the disk seems
   to turn, and how much a voice feeds the hole.
 
@@ -73,7 +78,7 @@ high-precision reference in `validation/`.
 
 ```
 src/physics/   formulas and the light path integrator, no graphics code
-src/app/       the life of the hole, time steps, camera distance
+src/app/       the life of the hole, the speed of time, camera distance
 src/audio/     microphone, loudness, telling a voice from the room
 src/render/    Three.js scene and shaders
 src/ui/        intro, controls, readout, help, fallback screens

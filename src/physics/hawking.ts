@@ -18,6 +18,9 @@ export const evaporationRate = (massKg: number) => LOSS / massKg ** 2;
 /** watts */
 export const power = (massKg: number) => evaporationRate(massKg) * C ** 2;
 
+/** joules, if all of it turns into radiation */
+export const restEnergy = (massKg: number) => massKg * C ** 2;
+
 /** seconds until nothing is left, if nothing falls in */
 export const lifetime = (massKg: number) => massKg ** 3 / (3 * LOSS);
 

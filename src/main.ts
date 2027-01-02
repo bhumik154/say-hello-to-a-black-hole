@@ -1,17 +1,22 @@
 import '@fontsource-variable/fraunces/opsz.css';
 import '@fontsource-variable/inter/wght.css';
 import './styles.css';
+import { flash, SUMMARY_DELAY } from './app/ending';
 import { Hole, START_MASS } from './app/hole';
 import { FixedStep, FrameMeter } from './app/loop';
 import { SafetyNet, shouldDraw } from './app/quality';
 import { initial, next, type AppEvent, type AppState } from './app/state';
+import { pace, TimeControl } from './app/time';
 import { Mic } from './audio/mic';
+import { lifetime } from './physics/hawking';
 import { BlackHoleScene } from './render/scene';
 import { createControls } from './ui/controls';
 import { byId } from './ui/dom';
+import { createExplore } from './ui/explore';
 import { createHud } from './ui/hud';
 import { createLookSwitch } from './ui/look';
 import { createScreens, hideFallback, showFallback } from './ui/screens';
+import { createSummary } from './ui/summary';
 
 function canDraw(): boolean {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -25,6 +30,7 @@ function start() {
   const stillness = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new BlackHoleScene(app);
   const hole = new Hole();
+  const time = new TimeControl();
   const mic = new Mic();
   const clock = new FixedStep(1 / 120);
   const meter = new FrameMeter(0.5);
@@ -34,15 +40,32 @@ function start() {
   createLookSwitch((look, atOnce) => scene.show(look, atOnce));
   let state: AppState = initial;
   let stopped = false;
+  /** seconds since the hole ended */
+  let goneFor = 0;
   let last = performance.now();
-  const controls = createControls(() => state.screen === 'live' && !help.open && !stopped);
+  const controls = createControls(() => state.screen === 'live' && hole.phase !== 'ended' && !help.open && !stopped);
+  const explore = createExplore(time, () => arrange(true));
+  const summary = createSummary(() => {
+    // the sky fades out, and back in with the new hole
+    app.classList.add('changing');
+    summary.hide();
+    setTimeout(() => {
+      app.classList.remove('changing');
+      hole.again();
+      time.speed = 1;
+      scene.resetZoom();
+      document.body.classList.remove('gone');
+      byId('feed').focus({ preventScroll: true }); // the button that had it is gone
+    }, stillness.matches ? 0 : 400);
+  });
 
   /** The words need room: beside the hole on a wide screen, below it on a tall one. */
   function arrange(glide: boolean) {
     const aspect = window.innerWidth / window.innerHeight;
     const intro = state.screen === 'intro';
-    if (aspect > 1.05) scene.frame(intro ? Math.min(Math.max(aspect / 8, 0.2), 0.26) : 0, intro ? 0 : 0.04, glide && !stillness.matches);
-    else scene.frame(0, intro ? 0.18 : 0.07, glide && !stillness.matches);
+    const beside = intro ? Math.min(Math.max(aspect / 8, 0.2), 0.26) : explore.open ? -0.12 : 0;
+    if (aspect > 1.05) scene.frame(beside, intro ? 0 : 0.04, glide && !stillness.matches);
+    else scene.frame(0, intro || explore.open ? 0.18 : 0.07, glide && !stillness.matches);
     scene.drifting = intro && !stillness.matches;
   }
 
@@ -73,6 +96,13 @@ function start() {
     showFallback('This is a picture of it', 'Drawing the live one is too much for this device. It may help to turn on hardware acceleration in the browser settings.');
   }
 
+  /** The moment there is nothing left. */
+  function end() {
+    controls.release();
+    explore.close();
+    document.body.classList.add('gone');
+  }
+
   function frame(now: number) {
     if (safetyNet.hopeless) return;
     requestAnimationFrame(frame);
@@ -86,16 +116,25 @@ function start() {
     if (safetyNet.hopeless) return giveUp();
     const dt = help.open ? 0 : Math.min(passed, 1);
 
-    const before = hole.phase;
-    const feeding = Math.max(mic.feeding(passed), controls.feeding());
-    for (let i = help.open ? 0 : clock.advance(passed); i > 0; i--) hole.step(clock.seconds, feeding);
-    if (before === 'ended' && hole.phase === 'alive') scene.resetZoom();
+    const feeding = time.feeding(mic.feeding(passed), controls.feeding());
+    // even steps on the screen, each worth as much of the hole's time as the pace says
+    const speed = () => pace(time.speed, lifetime(hole.mass));
+    for (let i = help.open ? 0 : clock.advance(passed); i > 0; i--) hole.step(clock.seconds * speed(), feeding);
 
-    app.classList.toggle('ended', hole.phase === 'ended');
+    const gone = hole.phase === 'ended';
+    if (gone) {
+      if (goneFor === 0) end();
+      goneFor += dt;
+      if (goneFor >= SUMMARY_DELAY && !app.classList.contains('changing')) summary.show(hole.life);
+    } else goneFor = 0;
+
     controls.show(feeding);
     scene.steer(controls.steering(), dt);
-    scene.render(dt, hole.mass / START_MASS, hole.fed);
-    updateHud(hole, state.mic, meter.fps);
+    scene.render(dt, hole.mass / START_MASS, {
+      fed: hole.fed, gone, flash: stillness.matches ? 0 : flash(goneFor),
+    });
+    explore.show(speed());
+    updateHud(hole, state.mic, time.speed, speed(), meter.fps);
   }
 
   byId('sayHello').addEventListener('click', () => void turnMicOn());

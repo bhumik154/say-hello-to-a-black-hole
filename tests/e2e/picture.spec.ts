@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { complaints, withoutMic } from './page';
+import { complaints, status, withoutMic } from './page';
 
 // Small, because CI draws this without a graphics chip, and then a large window takes seconds a frame.
 test.use({ viewport: { width: 450, height: 300 } });
@@ -7,7 +7,11 @@ test.use({ viewport: { width: 450, height: 300 } });
 /** The picture without the words on top of it. */
 async function picture(page: Page): Promise<Buffer> {
   // through the page's own script, since the security policy refuses style sheets from outside
-  const words = (opacity: string) => page.evaluate((opacity) => { document.querySelector('main')?.style.setProperty('opacity', opacity); }, opacity);
+  const words = (opacity: string) => page.evaluate(async (opacity) => {
+    document.querySelector('main')?.style.setProperty('opacity', opacity);
+    // a slow machine could otherwise take the picture before the change is on the screen
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  }, opacity);
   await words('0');
   const shot = await page.screenshot();
   await words('1');
@@ -81,7 +85,10 @@ test('feeding lights up the disk but not the shadow', async ({ page }) => {
 test('the same sky comes back after the graphics were lost', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // or the view would still be gliding into place
   await withoutMic(page);
-  await page.waitForTimeout(1500);
+  // A shrinking hole bends less starlight out of this corner, which changes it a lot within seconds.
+  await page.getByRole('button', { name: 'Explore' }).click();
+  await expect(status(page)).toHaveText('Paused. Hold the button to go on');
+  await page.waitForTimeout(2500);
   const before = await brightness(page, { sky: SKY });
   await page.evaluate(async () => {
     const switcher = document.querySelector<HTMLCanvasElement>('#app canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
@@ -92,9 +99,7 @@ test('the same sky comes back after the graphics were lost', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'The picture stopped' })).toBeHidden();
   await page.waitForTimeout(2500); // the page fades back in
   const after = await brightness(page, { sky: SKY });
-  // not exactly 1: the hole shrinks meanwhile, and bends less starlight out of this corner
-  expect(after.sky / before.sky).toBeGreaterThan(0.85);
-  expect(after.sky / before.sky).toBeLessThan(1.2);
+  expect(Math.abs(after.sky / before.sky - 1)).toBeLessThan(0.03);
 });
 
 test('the disk can be gold or white, and the choice is remembered', async ({ page }) => {

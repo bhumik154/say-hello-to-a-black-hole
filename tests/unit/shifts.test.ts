@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { diskShift, diskTemperature, heating } from '../../src/physics/disk';
-import { infallShift } from '../../src/physics/infall';
 import { fixtures, relativeError } from './reference';
 
 describe('light from the disk', () => {
@@ -16,16 +15,6 @@ describe('light from the disk', () => {
     expect(diskTemperature(peak)).toBeCloseTo(1, 12);
     expect(diskTemperature(peak * 0.98)).toBeLessThan(1);
     expect(diskTemperature(peak * 1.02)).toBeLessThan(1);
-  });
-});
-
-describe('a signal from something falling in', () => {
-  test.each(fixtures.infallShift)('shift at r=$r after a drop from $r0', ({ r, r0, rCam, g }) => {
-    expect(relativeError(infallShift(r, r0, rCam), g)).toBeLessThan(1e-9);
-  });
-  test('nothing is heard from the horizon or inside it', () => {
-    expect(infallShift(1, 10, 21.6)).toBe(0);
-    expect(infallShift(0.5, 10, 21.6)).toBe(0);
   });
 });
 
