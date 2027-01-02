@@ -1,32 +1,41 @@
 import type { Hole } from '../app/hole';
-import { ISCO, PHOTON_SPHERE } from '../physics/schwarzschild';
+import type { MicState } from '../app/state';
+import { lifetime, power, temperature } from '../physics/hawking';
+import { radiusInMetres } from '../physics/schwarzschild';
 import { byId } from './dom';
+import { formatDuration, formatMass, formatScientific } from './format';
 
 /** kg/s above which the visitor is clearly feeding the hole */
-const FEEDING = 50;
-
-export type MicState = 'calibrating' | 'ready' | 'unavailable';
+const FEEDING = 2500;
 
 export function statusText(hole: Pick<Hole, 'phase' | 'full' | 'accretion'>, mic: MicState): string {
-  if (hole.phase === 'ended') return 'evaporated, a new one is forming';
-  if (hole.full) return 'full, it cannot take any more';
-  if (mic === 'calibrating') return 'calibrating…';
-  if (mic === 'unavailable') return 'mic unavailable, evaporation only';
-  return hole.accretion > FEEDING ? 'feeding' : 'quiet';
+  if (hole.phase === 'ended') return 'Gone. A new one is forming';
+  if (mic === 'calibrating') return 'Measuring the room. Stay quiet';
+  if (hole.full) return 'Full. It cannot take any more';
+  if (hole.accretion > FEEDING) return 'Feeding';
+  return mic === 'on' ? 'Evaporating. Make some noise' : 'Evaporating. Hold the button to feed it';
 }
 
-/** The strip of numbers in the corner. */
+/** Changes the page only when the words change, so screen readers are not flooded. */
+function write(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** The numbers and the line that says what is going on. */
 export function createHud() {
   const out = {
-    radius: byId('rsOut'), isco: byId('iscoOut'), photon: byId('phOut'),
-    mass: byId('massOut'), status: byId('micOut'), fps: byId('fpsOut'),
+    mass: byId('mass'), left: byId('timeLeft'), status: byId('status'),
+    radius: byId('radius'), temperature: byId('temperature'), power: byId('power'), fps: byId('fps'),
   };
-  return (hole: Hole, radius: number, mic: MicState, fps: number | null) => {
-    out.radius.textContent = `${radius.toFixed(2)} u`;
-    out.isco.textContent = `${(ISCO * radius).toFixed(2)} u`;
-    out.photon.textContent = `${(PHOTON_SPHERE * radius).toFixed(2)} u`;
-    out.mass.textContent = `${hole.mass.toExponential(2)} kg`;
-    out.status.textContent = statusText(hole, mic);
-    if (fps !== null) out.fps.textContent = `${Math.round(fps)} fps`;
+  return (hole: Hole, mic: MicState, fps: number | null) => {
+    write(out.mass, formatMass(hole.mass));
+    write(out.left, formatDuration(lifetime(hole.mass)));
+    write(out.status, statusText(hole, mic));
+    if (hole.mass > 0) {
+      write(out.radius, formatScientific(radiusInMetres(hole.mass), 'm'));
+      write(out.temperature, formatScientific(temperature(hole.mass), 'K'));
+      write(out.power, formatScientific(power(hole.mass), 'W'));
+    }
+    if (fps !== null) write(out.fps, `${Math.round(fps)} per second`);
   };
 }

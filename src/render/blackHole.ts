@@ -103,6 +103,11 @@ export function createBlackHole(pixelRatio: number) {
   let turns = 0;
   return {
     group,
+    /** Specks are sized in pixels, so small screens need smaller ones. */
+    fit(screenHeight: number) {
+      const size = particles.material.uniforms.uPixelRatio;
+      if (size) size.value = pixelRatio * Math.min(screenHeight / 800, 1);
+    },
     update(dt: number, now: number, radius: number, cameraPosition: THREE.Vector3) {
       // Orbits of a smaller hole are faster in proportion. Adding up the turns keeps
       // the pattern continuous while the radius changes.

@@ -2,22 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#030308" />
 <title>Say Hello to a Black Hole</title>
 <link rel="icon" href="data:," />
 </head>
-<body>
-<div id="app"></div>
-<div id="loader">
-  <div id="loaderBar"><div id="loaderBarFill"></div></div>
-  <div id="loaderCaption"></div>
-</div>
+<body data-screen="intro">
+<div id="app" aria-hidden="true"></div>
 
-<div id="readout">
-  r<sub>s</sub> = <b id="rsOut">--</b> &nbsp;|&nbsp; ISCO = <b id="iscoOut">--</b>
-  &nbsp;|&nbsp; photon sphere = <b id="phOut">--</b> &nbsp;|&nbsp; M = <b id="massOut">--</b>
-  &nbsp;|&nbsp; <b id="micOut">--</b> &nbsp;|&nbsp; <b id="fpsOut">-- fps</b>
-</div>
+<main>
+  <section id="intro" aria-labelledby="title">
+    <h1 id="title">Say hello to a black hole</h1>
+    <p class="lead">Your voice feeds it. Silence lets it evaporate.</p>
+    <div id="introActions" class="actions">
+      <button id="sayHello" class="button primary" type="button">Say hello</button>
+      <button id="skipMic" class="button" type="button">Continue without a mic</button>
+    </div>
+    <div id="measuring" hidden>
+      <p>Stay quiet for a moment while it listens to your room.</p>
+      <div class="bar"><div id="measured"></div></div>
+    </div>
+    <p id="introNote" class="note">Your browser will ask for the microphone. Only the loudness is used, and the sound never leaves your device.</p>
+    <noscript><p class="note">This page needs JavaScript to draw the black hole.</p></noscript>
+  </section>
+
+  <section id="live" aria-label="The black hole" inert>
+    <dl class="readout">
+      <div><dt>Mass</dt><dd id="mass">800,000 kg</dd></div>
+      <div><dt>Time left</dt><dd id="timeLeft">43 s</dd></div>
+    </dl>
+    <button id="helpOpen" class="button quiet" type="button">Help</button>
+
+    <div class="controls">
+      <p id="status" role="status"></p>
+      <button id="feed" type="button" aria-describedby="status"><span class="disc"></span>Hold to feed</button>
+    </div>
+
+    <details class="numbers">
+      <summary>More numbers</summary>
+      <dl>
+        <div><dt>Radius</dt><dd id="radius"></dd></div>
+        <div><dt>Temperature</dt><dd id="temperature"></dd></div>
+        <div><dt>Power given off</dt><dd id="power"></dd></div>
+        <div><dt>Frame rate</dt><dd id="fps"></dd></div>
+      </dl>
+    </details>
+
+    <button id="micToggle" class="button quiet" type="button">Turn on mic</button>
+
+    <div id="message" role="alert" hidden>
+      <p id="messageText"></p>
+      <button id="messageClose" class="button quiet" type="button">Close</button>
+    </div>
+  </section>
+
+  <section id="fallback" aria-labelledby="fallbackTitle" hidden>
+    <h2 id="fallbackTitle"></h2>
+    <p id="fallbackText"></p>
+    <button id="reload" class="button primary" type="button">Reload the page</button>
+  </section>
+</main>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle" tabindex="-1" autofocus>How it works</h2>
+  <p>This black hole weighs as much as two loaded jumbo jets. Black holes that small give off so much Hawking radiation that they boil away in under a minute. What you feed it buys it time.</p>
+  <p>It is paused while this is open.</p>
+  <dl class="keys">
+    <div><dt>Feed it</dt><dd>Make noise, hold the button, or hold the space bar</dd></div>
+    <div><dt>Look around</dt><dd>Drag, or use the arrow keys</dd></div>
+    <div><dt>Move closer or away</dt><dd>Scroll, pinch, or press + and -</dd></div>
+  </dl>
+  <h3>The numbers</h3>
+  <p>Mass and time left come from Stephen Hawking's 1974 formula, with nothing sped up. The size is not to scale: the real thing would be far smaller than a proton. The jets and how fast sound feeds it are artistic.</p>
+  <form method="dialog"><button class="button primary">Close</button></form>
+</dialog>
 
 <script type="module" src="/src/main.ts"></script>
 </body>

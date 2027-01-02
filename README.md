@@ -6,8 +6,15 @@ and a new one forms.
 
 **Live:** https://say-hello-to-a-black-hole.vercel.app
 
-Allow the microphone when asked (it is only used to measure loudness), drag to
-orbit, scroll to zoom.
+| To | Do this |
+|---|---|
+| Feed it | Make noise, hold the button, or hold the space bar |
+| Look around | Drag, or use the arrow keys |
+| Move closer or away | Scroll, pinch, or press + and - |
+
+The microphone is optional. Only its loudness is used, and the site's security
+policy stops the page from opening connections to any server, so the sound
+stays on your device.
 
 ## Run it
 
@@ -43,9 +50,9 @@ npm run dev
 ```
 src/physics/   formulas and the light path integrator, no graphics code
 src/app/       the life of the hole, time steps, camera distance
-src/audio/     microphone loudness
+src/audio/     microphone, loudness, telling a voice from the room
 src/render/    Three.js scene and shaders
-src/ui/        loading screen and readout
+src/ui/        intro, controls, readout, help, fallback screens
 validation/    independent high-precision reference (Python, mpmath)
 tests/         unit tests and browser tests
 ```
