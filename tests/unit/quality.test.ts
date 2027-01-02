@@ -52,11 +52,24 @@ describe('the safety net for slow machines', () => {
     for (let i = 0; i < 20; i++) net.add(0.9);
     expect(net.hopeless).toBe(true);
   });
-  test('a pause in a hidden tab does not count', () => {
+  test('frames of several seconds are not waited out', () => {
     const net = new SafetyNet();
-    for (let i = 0; i < 20; i++) net.add(30);
-    expect(net.rung).toBe(0);
-    expect(net.hopeless).toBe(false);
+    net.add(7);
+    net.add(7);
+    expect(net.rung).toBe(LADDER.length - 1);
+    for (let i = 0; i < 3; i++) net.add(4);
+    expect(net.hopeless).toBe(true);
+  });
+  test('a slow start while the shaders are prepared does not count', () => {
+    const net = new SafetyNet();
+    net.add(0.5);
+    net.add(0.4);
+    expect(play(() => 1 / 60, 10, net).rung).toBe(0);
+  });
+  test('one long pause, such as a laptop asleep, changes nothing', () => {
+    const net = play(() => 1 / 60, 5);
+    net.add(3600);
+    expect(play(() => 1 / 60, 10, net).rung).toBe(0);
   });
 });
 

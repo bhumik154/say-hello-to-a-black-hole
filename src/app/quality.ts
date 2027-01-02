@@ -22,6 +22,8 @@ export const LADDER = [
 
 /** Seconds of slow frames before doing something about it. */
 const PATIENCE = 2;
+/** Seconds that the cheapest picture gets to prove itself when frames take seconds each. */
+const LAST_CHANCE = 10;
 /** Slower than this, in seconds per frame, is worth improving. */
 const SLOW = 1 / 45;
 const VERY_SLOW = 0.25;
@@ -46,14 +48,16 @@ export class SafetyNet {
 
   /** @param dt seconds since the last frame */
   add(dt: number): void {
-    if (dt > 5 || this.hopeless) return; // the page was hidden
+    if (this.hopeless) return;
     this.frames.push(dt);
     this.waited += dt;
     const bottom = LADDER.length - 1;
 
-    if (this.frames.length >= 4 && Math.min(...this.frames) > VERY_SLOW) {
-      if (this.rung < bottom) this.move(bottom);
-      else if (this.frames.length >= 8) this.hopeless = true;
+    const count = this.frames.length;
+    if (Math.min(...this.frames) > VERY_SLOW) {
+      if (this.rung < bottom) {
+        if (count >= 4 || (count >= 2 && this.waited >= PATIENCE)) this.move(bottom);
+      } else if (count >= 8 || (count >= 3 && this.waited >= LAST_CHANCE)) this.hopeless = true;
       return;
     }
     if (this.waited < PATIENCE || this.frames.length < 4) return;

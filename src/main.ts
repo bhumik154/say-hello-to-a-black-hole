@@ -116,6 +116,8 @@ function start() {
   // a click on the backdrop lands on the dialog itself
   help.addEventListener('click', (event) => { if (event.target === help) help.close(); });
   window.addEventListener('pagehide', () => mic.close());
+  // time in a hidden tab is not a slow frame
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
   window.addEventListener('resize', () => arrange(false));
   stillness.addEventListener('change', () => arrange(false));
 
