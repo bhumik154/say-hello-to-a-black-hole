@@ -1,0 +1,35 @@
+{
+  "name": "say-hello-to-a-black-hole",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A black hole you feed with your voice, simulated in the browser.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "reference": "python validation/reference.py",
+    "reference:check": "python validation/reference.py --check"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/three": "0.160.0",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
