@@ -7,6 +7,9 @@ const DISK_RADIUS = 11.25;
 /** Closer than this, in hole radii, the disk starts to fill a wide screen. */
 export const COMFORT_RATIO = 18;
 
+/** Closest the camera gets, in hole radii: just outside the rim of the disk. */
+export const CLOSEST = 12.5;
+
 /** Starting distance in hole radii: far enough for the whole disk to fit across the screen. */
 export function startDistance(aspect: number): number {
   const halfWidth = aspect * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);

@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test';
+import { complaints, withoutMic } from './page';
+
+test.use({ viewport: { width: 900, height: 600 } });
+
+type Box = [left: number, top: number, right: number, bottom: number];
+
+/** Average brightness, 0 to 255, of parts of the screen given as fractions of it. */
+async function brightness<Names extends string>(page: Page, boxes: Record<Names, Box>): Promise<Record<Names, number>> {
+  const shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ([shot, boxes]) => {
+    const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    if (!pen) throw new Error('no canvas');
+    pen.drawImage(image, 0, 0);
+    return Object.fromEntries(Object.entries(boxes).map(([name, [l, t, r, b]]) => {
+      const { data } = pen.getImageData(l * image.width, t * image.height, (r - l) * image.width, (b - t) * image.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3;
+      return [name, sum / (data.length / 4)];
+    })) as Record<Names, number>;
+  }, [shot, boxes as Record<string, Box>] as const) as Promise<Record<Names, number>>;
+}
+
+const SHADOW: Box = [0.515, 0.41, 0.545, 0.47];
+const LEFT: Box = [0.22, 0.35, 0.42, 0.72];
+const RIGHT: Box = [0.6, 0.25, 0.8, 0.6];
+const SKY: Box = [0.72, 0.01, 0.86, 0.12];
+
+test('a dark shadow, with the gas coming towards us brighter than the gas going away', async ({ page }) => {
+  const problems = complaints(page);
+  await withoutMic(page);
+  await page.waitForTimeout(1500);
+  const seen = await brightness(page, { shadow: SHADOW, left: LEFT, right: RIGHT, sky: SKY });
+  expect(seen.shadow).toBeLessThan(12);
+  expect(seen.left).toBeGreaterThan(1.5 * seen.right);
+  expect(seen.right).toBeGreaterThan(8);
+  expect(seen.sky).toBeGreaterThan(3);
+  expect(problems).toEqual([]);
+});
+
+test('feeding lights up the disk but not the shadow', async ({ page }) => {
+  await withoutMic(page);
+  await page.waitForTimeout(1500);
+  const quiet = await brightness(page, { disk: RIGHT });
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(3500);
+  const fed = await brightness(page, { disk: RIGHT, shadow: SHADOW });
+  expect(fed.disk).toBeGreaterThan(1.3 * quiet.disk);
+  expect(fed.shadow).toBeLessThan(25);
+});
+
+test('the same sky comes back after the graphics were lost', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // or the view would still be gliding into place
+  await withoutMic(page);
+  await page.waitForTimeout(1500);
+  const before = await brightness(page, { sky: SKY });
+  await page.evaluate(async () => {
+    const switcher = document.querySelector<HTMLCanvasElement>('#app canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    switcher?.loseContext();
+    await new Promise((done) => setTimeout(done, 500));
+    switcher?.restoreContext();
+  });
+  await expect(page.getByRole('heading', { name: 'The picture stopped' })).toBeHidden();
+  await page.waitForTimeout(2500); // the page fades back in
+  const after = await brightness(page, { sky: SKY });
+  // not exactly 1: the hole shrinks meanwhile, and bends less starlight out of this corner
+  expect(after.sky / before.sky).toBeGreaterThan(0.85);
+  expect(after.sky / before.sky).toBeLessThan(1.2);
+});

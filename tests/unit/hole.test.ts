@@ -84,3 +84,35 @@ describe('feeding', () => {
     expect(hole.accretion).toBe(0);
   });
 });
+
+describe('the light of a fed disk', () => {
+  test('follows the voice within a second or two, up and down', () => {
+    const hole = started();
+    expect(hole.fed).toBe(0);
+    run(hole, 0.5, 1);
+    expect(hole.fed).toBeGreaterThan(0.5);
+    run(hole, 3, 1);
+    expect(hole.fed).toBeCloseTo(3, 0);
+    run(hole, 4, 0);
+    expect(hole.fed).toBeLessThan(0.05);
+  });
+
+  test('fades when the hole is full and turns food away', () => {
+    const hole = started();
+    hole.mass = MASS_LIMIT;
+    run(hole, 5, 1);
+    expect(hole.full).toBe(true);
+    expect(hole.fed).toBeLessThan(0.05);
+  });
+
+  // Flashes faster than 3 a second can trigger seizures, so choppy sound must not cause them.
+  test.each([3, 5, 10])('does not flash when sound comes and goes %i times a second', (rate) => {
+    const hole = started();
+    let low = Infinity, high = 0;
+    for (let i = 0; i < 8 / STEP; i++) {
+      hole.step(STEP, Math.sin(2 * Math.PI * rate * i * STEP) > 0 ? 1 : 0);
+      if (i * STEP > 5) { low = Math.min(low, 1 + hole.fed); high = Math.max(high, 1 + hole.fed); }
+    }
+    expect(high / low).toBeLessThan(1.1);
+  });
+});

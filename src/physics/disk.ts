@@ -17,3 +17,11 @@ const PEAK = profile(ISCO * (7 / 6) ** 2);
 
 /** Temperature of a steady thin disk (Shakura and Sunyaev), scaled to peak at 1. */
 export const diskTemperature = (r: number) => (r <= ISCO ? 0 : profile(r) / PEAK);
+
+/**
+ * How much hotter the disk gets when more gas falls in: its power is proportional
+ * to the flow, and the power of a hot surface to its temperature to the fourth.
+ *
+ * @param fed extra flow as a multiple of the resting flow
+ */
+export const heating = (fed: number) => (1 + fed) ** 0.25;

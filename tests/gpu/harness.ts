@@ -4,8 +4,10 @@
  */
 import disk from '../../src/render/shaders/disk.glsl?raw';
 import geodesic from '../../src/render/shaders/geodesic.glsl?raw';
+import { glowTexture, streakTexture } from '../../src/render/tracer';
+import jets from '../../src/render/shaders/jets.glsl?raw';
 
-const files = { geodesic, disk };
+const files = { geodesic, disk, jets };
 
 export interface Job {
   /** Shader files to include, in order. */
@@ -14,7 +16,8 @@ export interface Job {
   body: string;
   /** Eight numbers for each run, seen by the shader as `a` and `b`. */
   inputs: number[][];
-  uniforms?: Record<string, number>;
+  /** Lists of four numbers for a vec4. */
+  uniforms?: Record<string, number | number[]>;
   /** Replaces text in the shader, to prove that a test notices. */
   sabotage?: [string, string];
 }
@@ -33,6 +36,22 @@ function compile(type: number, source: string): WebGLShader {
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'no log');
   return shader;
+}
+
+/** The very pictures that the app gives to the disk shader. */
+function loadDiskTextures(program: WebGLProgram): void {
+  const glow = glowTexture().image, streaks = streakTexture(1).image;
+  const load = (unit: number, name: string, upload: () => void, filter: number) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    upload();
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.uniform1i(gl.getUniformLocation(program, name), unit);
+  };
+  load(1, 'uGlow', () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, glow.width, glow.height, 0, gl.RGBA, gl.FLOAT, glow.data as Float32Array), gl.NEAREST);
+  load(2, 'uStreaks', () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, streaks.width, streaks.height, 0, gl.RED, gl.UNSIGNED_BYTE, streaks.data as Uint8Array), gl.LINEAR);
+  gl.activeTexture(gl.TEXTURE0);
 }
 
 const WIDTH = 1024;
@@ -74,9 +93,11 @@ function run({ use, body, inputs, uniforms = {}, sabotage }: Job): number[][] {
   gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, output, 0);
   texture(WIDTH * 2, data); // stays bound for the shader to read
+  if (use.includes('disk')) loadDiskTextures(program);
   for (const [name, value] of Object.entries(uniforms)) {
     const place = gl.getUniformLocation(program, name);
-    if (name === 'uMaxSteps') gl.uniform1i(place, value);
+    if (Array.isArray(value)) gl.uniform4fv(place, value);
+    else if (name === 'uMaxSteps') gl.uniform1i(place, value);
     else gl.uniform1f(place, value);
   }
   gl.viewport(0, 0, WIDTH, rows);

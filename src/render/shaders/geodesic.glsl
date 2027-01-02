@@ -24,7 +24,7 @@ struct Path {
 
 // Called for every piece of the path. Other files can use it to collect light.
 #ifndef ALONG
-#define ALONG(from, to, crossings)
+#define ALONG(from, to, path)
 #endif
 
 Path followLight(vec3 p, vec3 look, float bending) {
@@ -55,7 +55,7 @@ Path followLight(vec3 p, vec3 look, float bending) {
     v += p * (pull * ds * 0.5);
     vec3 q = p + v * ds;
 
-    ALONG(p, q, path.crossings);
+    ALONG(p, q, path);
     if (p.y * q.y < 0.0 && path.crossings < CROSSINGS) {
       vec3 hit = mix(p, q, p.y / (p.y - q.y));
       float away = length(hit.xz);
