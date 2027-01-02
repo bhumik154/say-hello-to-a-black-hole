@@ -14,9 +14,9 @@ function remember(look: Look): void {
 /** The gold and white buttons. Calls `show` straight away, and then on every change. */
 export function createLookSwitch(show: (look: Look, atOnce: boolean) => void): void {
   const buttons = { gold: byId('lookGold'), white: byId('lookWhite') };
-  const group = byId('look');
   const choose = (look: Look, atOnce: boolean) => {
-    group.dataset.look = look;
+    document.body.dataset.look = look;
+    document.body.classList.toggle('gliding', !atOnce);
     buttons.gold.setAttribute('aria-pressed', String(look === 'gold'));
     buttons.white.setAttribute('aria-pressed', String(look === 'white'));
     show(look, atOnce);

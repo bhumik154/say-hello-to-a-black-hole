@@ -133,3 +133,33 @@ test('changing colour passes through the shades in between', async ({ page }) =>
   expect(end).toBeGreaterThan(start + 30);
   expect(between(places, start, end)).toBeGreaterThan(0);
 });
+
+test('the words take on the colour of the gas', async ({ page }) => {
+  /** Red minus blue, 0 to 255: above 0 is warm. */
+  const tint = (selector: string) => page.locator(selector).evaluate((element) => {
+    const pen = new OffscreenCanvas(1, 1).getContext('2d');
+    if (!pen) throw new Error('no canvas');
+    pen.fillStyle = getComputedStyle(element).color;
+    pen.fillRect(0, 0, 1, 1);
+    const [red = NaN, , blue = NaN] = pen.getImageData(0, 0, 1, 1).data;
+    return red - blue;
+  });
+  await page.goto('/');
+  const title = await tint('h1');
+  expect(title).toBeGreaterThan(50);
+  await withoutMic(page);
+  const number = await tint('#mass'), small = await tint('#status');
+  expect(number).toBeGreaterThan(50);
+  expect(small).toBeGreaterThan(10);
+  expect(small).toBeLessThan(number); // small print stays closer to white
+
+  await page.getByRole('button', { name: 'White' }).click();
+  const onTheWay: number[] = [];
+  for (let i = 0; i < 15; i++) { onTheWay.push(await tint('#mass')); await page.waitForTimeout(40); }
+  expect(onTheWay.filter((x) => x > 5 && x < number - 5).length).toBeGreaterThan(1);
+  await page.waitForTimeout(1000);
+  expect(await tint('#mass')).toBeLessThan(5);
+
+  await page.goto('/');
+  expect(await tint('h1'), 'no flash of gold for someone who chose white').toBeLessThan(5);
+});
