@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { diskShift, diskTemperature } from '../../src/physics/disk';
+import { diskShift, diskTemperature, heating } from '../../src/physics/disk';
 import { infallShift } from '../../src/physics/infall';
 import { fixtures, relativeError } from './reference';
 
@@ -27,4 +27,9 @@ describe('a signal from something falling in', () => {
     expect(infallShift(1, 10, 21.6)).toBe(0);
     expect(infallShift(0.5, 10, 21.6)).toBe(0);
   });
+});
+
+test('a disk fed four times as much gives off four times the power', () => {
+  expect(heating(0)).toBe(1);
+  expect(heating(3) ** 4).toBeCloseTo(4, 12);
 });

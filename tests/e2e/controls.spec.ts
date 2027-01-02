@@ -73,7 +73,13 @@ for (const [name, width, height] of [['a tiny window', 400, 300], ['a small phon
     expect((note?.y ?? 0) + (note?.height ?? 0), 'the message covers the feed button').toBeLessThanOrEqual(feed?.y ?? 0);
 
     await message(page).getByRole('button', { name: 'Close' }).click();
-    await visible(['Help', 'Hold to feed', 'Turn on mic']);
+    await visible(['Help', 'Gold', 'White', 'Hold to feed', 'Turn on mic']);
     await expect(status(page)).toBeInViewport({ ratio: 1 });
+
+    await page.getByText('More numbers').click();
+    const numbers = await page.locator('.numbers dl').boundingBox();
+    const look = await page.getByRole('group', { name: 'Disk colour' }).boundingBox();
+    if (!numbers || !look) throw new Error('not on screen');
+    expect(numbers.x + numbers.width <= look.x || numbers.y >= look.y + look.height, 'the numbers cover the colours').toBe(true);
   });
 }

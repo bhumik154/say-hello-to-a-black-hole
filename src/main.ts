@@ -3,12 +3,14 @@ import '@fontsource-variable/inter/wght.css';
 import './styles.css';
 import { Hole, START_MASS } from './app/hole';
 import { FixedStep, FrameMeter } from './app/loop';
+import { SafetyNet, shouldDraw } from './app/quality';
 import { initial, next, type AppEvent, type AppState } from './app/state';
 import { Mic } from './audio/mic';
 import { BlackHoleScene } from './render/scene';
 import { createControls } from './ui/controls';
 import { byId } from './ui/dom';
 import { createHud } from './ui/hud';
+import { createLookSwitch } from './ui/look';
 import { createScreens, hideFallback, showFallback } from './ui/screens';
 
 function canDraw(): boolean {
@@ -26,8 +28,10 @@ function start() {
   const mic = new Mic();
   const clock = new FixedStep(1 / 120);
   const meter = new FrameMeter(0.5);
+  const safetyNet = new SafetyNet();
   const screens = createScreens();
   const updateHud = createHud();
+  createLookSwitch((look, atOnce) => scene.show(look, atOnce));
   let state: AppState = initial;
   let stopped = false;
   let last = performance.now();
@@ -62,12 +66,24 @@ function start() {
     send(result === 'ready' ? { type: 'mic-ready' } : { type: 'mic-failed', problem: result });
   }
 
+  function giveUp() {
+    controls.release();
+    mic.close();
+    if (help.open) help.close();
+    showFallback('This is a picture of it', 'Drawing the live one is too much for this device. It may help to turn on hardware acceleration in the browser settings.');
+  }
+
   function frame(now: number) {
+    if (safetyNet.hopeless) return;
     requestAnimationFrame(frame);
+    if (!shouldDraw(now, last)) return;
     const passed = Math.max((now - last) / 1000, 0);
     last = now;
     if (stopped) return;
     meter.add(passed);
+    safetyNet.add(passed);
+    scene.quality = safetyNet.rung;
+    if (safetyNet.hopeless) return giveUp();
     const dt = help.open ? 0 : Math.min(passed, 1);
 
     const before = hole.phase;
@@ -78,7 +94,7 @@ function start() {
     app.classList.toggle('ended', hole.phase === 'ended');
     controls.show(feeding);
     scene.steer(controls.steering(), dt);
-    scene.render(dt, hole.mass / START_MASS);
+    scene.render(dt, hole.mass / START_MASS, hole.fed);
     updateHud(hole, state.mic, meter.fps);
   }
 
@@ -100,6 +116,8 @@ function start() {
   // a click on the backdrop lands on the dialog itself
   help.addEventListener('click', (event) => { if (event.target === help) help.close(); });
   window.addEventListener('pagehide', () => mic.close());
+  // time in a hidden tab is not a slow frame
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
   window.addEventListener('resize', () => arrange(false));
   stillness.addEventListener('change', () => arrange(false));
 

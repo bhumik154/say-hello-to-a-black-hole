@@ -46,6 +46,31 @@ describe('tracing light', () => {
     expect(relativeError(bent, angle)).toBeLessThan(0.01);
   });
 
+  test.each(fixtures.paths)('a path in three dimensions meets the disk where it should (from $rCam, rolled $roll)', (path) => {
+    const { rCam, elevation: e, viewAngle: a, roll: w } = path;
+    const look: Vec3 = [
+      Math.sin(a) * Math.sin(w),
+      -Math.cos(a) * Math.sin(e) + Math.sin(a) * Math.cos(w) * Math.cos(e),
+      -Math.cos(a) * Math.cos(e) - Math.sin(a) * Math.cos(w) * Math.sin(e)];
+    const camera: Vec3 = [0, rCam * Math.sin(e), rCam * Math.cos(e)];
+    const offBy = (quality: Quality) => {
+      const along = trace(camera, look, quality).direction.reduce((sum, d, i) => sum + d * (path.leaves[i] ?? NaN), 0);
+      return degrees(Math.acos(Math.min(along, 1)));
+    };
+    const result = trace(camera, look, QUALITY.high);
+    const near = path.crossings.filter(({ r }) => r < 20);
+    expect(result.crossings.length).toBeGreaterThanOrEqual(near.length);
+    near.forEach(({ x, z }, i) => {
+      const [gx, , gz] = result.crossings[i] ?? [NaN, NaN, NaN];
+      expect(Math.hypot(gx - x, gz - z)).toBeLessThan(0.02);
+    });
+    // the error is only the step size: ten times finer steps make it far smaller
+    expect(offBy({ step: 0.01, maxSteps: 5000, escapeRadius: 2000 })).toBeLessThan(0.002);
+    // rays that graze the ring go most of the way round, which magnifies any error
+    const grazing = a < 1.15 * shadowAngle(rCam);
+    expect(offBy(QUALITY.high)).toBeLessThan(grazing ? 0.15 : 0.05);
+  });
+
   test('a ray aimed at the hole is captured', () => {
     expect(view(21.6, 0, QUALITY.low).outcome).toBe('captured');
   });

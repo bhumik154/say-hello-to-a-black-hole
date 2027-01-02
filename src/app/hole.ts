@@ -12,8 +12,14 @@ export const REFORM_DELAY = 1.6;
 /** kg/s at full volume. Picked to feel right, not a physical rate. */
 const MAX_ACCRETION = 26000;
 
+/** kg/s the disk glows with when nobody feeds it. Artistic: it sets how much a voice brightens the disk. */
+const RESTING_FLOW = MAX_ACCRETION / 3;
+
 /** Seconds for feeding to follow a change in loudness. */
 const GLIDE = 0.6;
+
+/** Extra seconds for the disk's light to follow, so that choppy sound cannot make it flash. */
+const GLOW_GLIDE = 0.25;
 
 export type Phase = 'waiting' | 'alive' | 'ended';
 
@@ -25,6 +31,8 @@ export class Hole {
   accretion = 0;
   /** true while feeding is being turned away at the mass limit */
   full = false;
+  /** gas lighting up the disk, as a multiple of the resting flow */
+  fed = 0;
   private endedFor = 0;
 
   /** Starts the clock. Until then the hole keeps its mass. */
@@ -50,6 +58,8 @@ export class Hole {
     const fed = left + this.accretion * dt;
     this.full = fed > MASS_LIMIT;
     this.mass = Math.min(fed, MASS_LIMIT);
+    const swallowed = this.full ? 0 : this.accretion;
+    this.fed += (swallowed / RESTING_FLOW - this.fed) * (1 - Math.exp(-dt / GLOW_GLIDE));
   }
 
   private end(): void {
@@ -57,6 +67,7 @@ export class Hole {
     this.mass = 0;
     this.accretion = 0;
     this.full = false;
+    this.fed = 0;
     this.endedFor = 0;
   }
 

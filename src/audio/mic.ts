@@ -1,5 +1,5 @@
 import type { MicProblem } from '../app/state';
-import { NoiseFloor, feedingStrength, median, rms } from './level';
+import { Ear, median, rms } from './level';
 import { micProblem } from './problem';
 
 const CALIBRATION_MS = 1800;
@@ -30,7 +30,7 @@ export class Mic {
   private stream: MediaStream | null = null;
   private context: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
-  private floor: NoiseFloor | null = null;
+  private ear: Ear | null = null;
   private readonly samples = new Float32Array(1024);
 
   /**
@@ -74,7 +74,7 @@ export class Mic {
     listener.granted();
     const levels = await this.listen(session, listener);
     if (session !== this.session) return 'cancelled';
-    this.floor = new NoiseFloor(median(levels));
+    this.ear = new Ear(median(levels));
     return 'ready';
   }
 
@@ -83,15 +83,12 @@ export class Mic {
     this.session++;
     this.stream?.getTracks().forEach((track) => track.stop());
     if (this.context && this.context.state !== 'closed') void this.context.close();
-    this.stream = this.context = this.analyser = this.floor = null;
+    this.stream = this.context = this.analyser = this.ear = null;
   }
 
   /** How hard the visitor is feeding the hole, 0 to 1. Call once a frame. */
   feeding(dt: number): number {
-    if (!this.floor) return 0;
-    const level = this.level();
-    this.floor.follow(level, dt);
-    return feedingStrength(level, this.floor.level);
+    return this.ear?.hear(this.level(), dt) ?? 0;
   }
 
   private level(): number {

@@ -7,7 +7,7 @@
 <title>Say Hello to a Black Hole</title>
 <link rel="icon" href="data:," />
 </head>
-<body data-screen="intro">
+<body data-screen="intro" data-look="gold">
 <div id="app" aria-hidden="true"></div>
 
 <main>
@@ -31,7 +31,13 @@
       <div><dt>Mass</dt><dd id="mass">800,000 kg</dd></div>
       <div><dt>Time left</dt><dd id="timeLeft">43 s</dd></div>
     </dl>
-    <button id="helpOpen" class="button quiet" type="button">Help</button>
+    <div class="corner">
+      <div class="look" role="group" aria-label="Disk colour">
+        <button id="lookGold" type="button" aria-pressed="true">Gold</button>
+        <button id="lookWhite" type="button" aria-pressed="false">White</button>
+      </div>
+      <button id="helpOpen" class="button quiet" type="button">Help</button>
+    </div>
 
     <div class="controls">
       <p id="status" role="status"></p>
@@ -72,8 +78,12 @@
     <div><dt>Look around</dt><dd>Drag, or use the arrow keys</dd></div>
     <div><dt>Move closer or away</dt><dd>Scroll, pinch, or press + and -</dd></div>
   </dl>
+  <h3>The picture</h3>
+  <p>For every pixel, your device follows light backwards through the space the hole bends. The dark shadow, the thin ring and the arch over the top all come from that. The left side starts out brighter because the gas there is coming towards you.</p>
   <h3>The numbers</h3>
-  <p>Mass and time left come from Stephen Hawking's 1974 formula, with nothing sped up. The size is not to scale: the real thing would be far smaller than a proton. The jets and how fast sound feeds it are artistic.</p>
+  <p>Mass and time left come from Stephen Hawking's 1974 formula, with nothing sped up.</p>
+  <h3>What is made up</h3>
+  <p>The size is not to scale: the real thing would be far smaller than a proton. The jets, the streaks, the choice of gold or white, and how fast sound feeds it are artistic.</p>
   <form method="dialog"><button class="button primary">Close</button></form>
 </dialog>
 
