@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { complaints, mass, status, withoutMic } from './page';
+import { complaints, mass, withoutMic } from './page';
 
 test('nothing starts, and nobody is asked for anything, before a choice is made', async ({ page }) => {
   await page.addInitScript(() => {
@@ -36,12 +36,6 @@ test('the hole is drawn and evaporates, without errors and without other servers
   expect(colours).toBeGreaterThan(500);
   expect(errors).toEqual([]);
   expect(elsewhere).toEqual([]);
-});
-
-test('when it is gone, a new one forms', async ({ page }) => {
-  await withoutMic(page);
-  await expect(status(page)).toHaveText('Gone. A new one is forming', { timeout: 90_000 });
-  await expect.poll(() => mass(page), { timeout: 15_000 }).toBeGreaterThan(700_000);
 });
 
 test('the page cannot send anything anywhere', async ({ page }) => {

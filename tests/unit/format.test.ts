@@ -5,7 +5,7 @@ test.each([[8e5, '800,000 kg'], [796_543, '797,000 kg'], [2.4e6, '2,400,000 kg']
   'mass %f', (kg, text) => expect(formatMass(kg)).toBe(text));
 
 describe('time left', () => {
-  test.each([[43.07, '43 s'], [9.96, '10.0 s'], [3.21, '3.2 s'], [0, '0.0 s'], [59.9, '1 min 0 s'],
+  test.each([[43.07, '43 s'], [9.96, '10.0 s'], [3.21, '3.2 s'], [0, '0.0 s'], [0.0841, '84 ms'], [0.0004, '0 ms'], [59.9, '1 min 0 s'],
     [145, '2 min 25 s'], [1163, '19 min 23 s']])('%f seconds', (s, text) => expect(formatDuration(s)).toBe(text));
 });
 

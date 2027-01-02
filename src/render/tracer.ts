@@ -50,6 +50,17 @@ export function streakTexture(anisotropy: number) {
   return texture;
 }
 
+/** What the hole is doing right now, as far as the picture shows it. */
+export interface Moment {
+  /** extra gas falling in, as a multiple of the resting flow */
+  fed: number;
+  /** how fast the gas and the jets move, where 1 is normal */
+  speed: number;
+  gone: boolean;
+  /** 0 to 1 */
+  flash: number;
+}
+
 /** Follows light for every pixel: one ray for most, then several for the thinnest parts. */
 export class Tracer extends Pass {
   private readonly passes: FullScreenQuad[];
@@ -60,7 +71,7 @@ export class Tracer extends Pass {
 
   private readonly uniforms = {
     uStep: { value: 0 }, uMaxSteps: { value: 0 }, uEscape: { value: 0 },
-    uBending: { value: 1 },
+    uBending: { value: 1 }, uGone: { value: false }, uFlash: { value: 0 },
     uEye: { value: new THREE.Vector3() },
     uCorner: { value: new THREE.Vector3() }, uAcross: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
     uSize: { value: new THREE.Vector2(1, 1) },
@@ -114,11 +125,8 @@ export class Tracer extends Pass {
     this.uniforms.uSize.value.set(width, height);
   }
 
-  /**
-   * @param radius hole radius, in the same units as the camera position
-   * @param fed extra gas falling in, as a multiple of the resting flow
-   */
-  update(dt: number, camera: THREE.PerspectiveCamera, radius: number, fed: number): void {
+  /** @param radius hole radius, in the same units as the camera position */
+  update(dt: number, camera: THREE.PerspectiveCamera, radius: number, { fed, speed, gone, flash }: Moment): void {
     const u = this.uniforms;
     camera.updateMatrixWorld();
     u.uEye.value.copy(camera.position).divideScalar(radius).applyMatrix4(this.toDisk);
@@ -130,11 +138,14 @@ export class Tracer extends Pass {
     u.uAcross.value.copy(corner(1, -1)).sub(u.uCorner.value);
     u.uUp.value.copy(corner(-1, 1)).sub(u.uCorner.value);
 
+    u.uGone.value = gone;
+    u.uFlash.value = flash;
+
     const kelvin = Math.exp(this.heat.step(dt));
     u.uKelvin.value = kelvin * heating(fed);
     u.uExposure.value = (EXPOSURE * WHITE) / visible(kelvin)[1]; // follows, as on a camera
-    u.uJetTime.value = (u.uJetTime.value + dt) % (20 * Math.PI); // a whole number of turns of both waves
-    this.orbits += dt * ORBIT_SPEED * Math.min(1 / radius, TOP_SPEED);
+    u.uJetTime.value = (u.uJetTime.value + dt * speed) % (20 * Math.PI); // a whole number of turns of both waves
+    this.orbits += dt * speed * ORBIT_SPEED * Math.min(1 / radius, TOP_SPEED);
     u.uFlow.value.forEach((layer, i) => {
       const turns = this.orbits / LAYER_LIFE + i / 2;
       const cycle = Math.floor(turns), age = turns - cycle;

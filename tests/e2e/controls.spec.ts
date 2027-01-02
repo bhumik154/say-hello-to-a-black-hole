@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { mass, message, micAnswers, status, withoutMic } from './page';
 
 test('the whole visit works from the keyboard', async ({ page }) => {
@@ -46,7 +46,7 @@ for (const [name, width, height] of [['a tiny window', 400, 300], ['a small phon
     const visible = async (names: string[]) => {
       const boxes = [];
       for (const label of names) {
-        const box = await page.getByRole('button', { name: label }).boundingBox();
+        const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
         expect(box, label).not.toBeNull();
         if (!box) continue;
         expect(box.x, label).toBeGreaterThanOrEqual(0);
@@ -73,13 +73,27 @@ for (const [name, width, height] of [['a tiny window', 400, 300], ['a small phon
     expect((note?.y ?? 0) + (note?.height ?? 0), 'the message covers the feed button').toBeLessThanOrEqual(feed?.y ?? 0);
 
     await message(page).getByRole('button', { name: 'Close' }).click();
-    await visible(['Help', 'Gold', 'White', 'Hold to feed', 'Turn on mic']);
+    await visible(['Explore', 'Help', 'Gold', 'White', 'Hold to feed', 'Turn on mic']);
     await expect(status(page)).toBeInViewport({ ratio: 1 });
 
     await page.getByText('More numbers').click();
-    const numbers = await page.locator('.numbers dl').boundingBox();
-    const look = await page.getByRole('group', { name: 'Disk colour' }).boundingBox();
-    if (!numbers || !look) throw new Error('not on screen');
-    expect(numbers.x + numbers.width <= look.x || numbers.y >= look.y + look.height, 'the numbers cover the colours').toBe(true);
+    const apart = async (a: Locator, b: Locator, what: string) => {
+      const [p, q] = [await a.boundingBox(), await b.boundingBox()];
+      if (!p || !q) throw new Error('not on screen');
+      expect(p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y, what).toBe(true);
+    };
+    const numbers = page.locator('.numbers dl'), readout = page.locator('.readout');
+    for (const name of ['Explore', 'Help', 'Gold', 'White']) {
+      const button = page.getByRole('button', { name });
+      await apart(numbers, button, `the numbers cover ${name}`);
+      await apart(readout, button, `the readout is under ${name}`);
+    }
+    await page.getByText('More numbers').click();
+
+    await page.getByRole('button', { name: 'Explore' }).click();
+    await visible(['Pause', '1x', '10x', '60x'].map(String));
+    await page.getByRole('button', { name: '60x' }).click();
+    await expect(page.getByRole('button', { name: 'Make a new one' })).toBeInViewport({ ratio: 1, timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'It is gone' })).toBeInViewport({ ratio: 1 });
   });
 }

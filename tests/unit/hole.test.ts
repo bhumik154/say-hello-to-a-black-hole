@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { Hole, MASS_LIMIT, REFORM_DELAY, START_MASS } from '../../src/app/hole';
-import { lifetime } from '../../src/physics/hawking';
+import { Hole, MASS_LIMIT, START_MASS } from '../../src/app/hole';
+import { evaporationRate, lifetime } from '../../src/physics/hawking';
 
 const STEP = 1 / 120;
 const run = (hole: Hole, seconds: number, feeding = 0, step = STEP) => {
@@ -25,14 +25,24 @@ describe('a hole left alone', () => {
     expect(Math.abs(t - lifetime(START_MASS))).toBeLessThanOrEqual(step * 1.001);
   });
 
-  test('ends with no mass, then a new one forms', () => {
+  test('ends with no mass, and stays gone until asked for a new one', () => {
     const hole = started();
     run(hole, lifetime(START_MASS) + 0.1);
     expect(hole.phase).toBe('ended');
     expect(hole.mass).toBe(0);
-    run(hole, REFORM_DELAY);
+    run(hole, 30, 1);
+    expect(hole.phase).toBe('ended');
+    hole.again();
     expect(hole.phase).toBe('alive');
-    expect(hole.mass).toBeGreaterThan(START_MASS * 0.99);
+    expect(hole.mass).toBe(START_MASS);
+  });
+
+  test('asking for a new one does nothing while this one lives', () => {
+    const hole = started();
+    run(hole, 10);
+    const { mass } = hole;
+    hole.again();
+    expect(hole.mass).toBe(mass);
   });
 
   test('beginning twice does not reset it', () => {
@@ -80,8 +90,56 @@ describe('feeding', () => {
   test('a new hole does not inherit the last one\'s feeding', () => {
     const hole = started();
     while (hole.phase === 'alive') hole.step(STEP, 0);
-    run(hole, REFORM_DELAY / 2, 1);
+    run(hole, 1, 1);
+    hole.again();
     expect(hole.accretion).toBe(0);
+    expect(hole.fed).toBe(0);
+  });
+});
+
+describe('the record of a life', () => {
+  const toTheEnd = (hole: Hole) => { while (hole.phase === 'alive') hole.step(STEP, 0); };
+
+  test('left alone: 43 s, nothing eaten, never heavier than at the start', () => {
+    const hole = started();
+    toTheEnd(hole);
+    expect(hole.life.lived).toBeCloseTo(lifetime(START_MASS), 6);
+    expect(hole.life.eaten).toBe(0);
+    expect(hole.life.heaviest).toBe(START_MASS);
+  });
+
+  test('counts what it ate, also when it is full and turns most of it away', () => {
+    const hole = started();
+    let lost = 0;
+    for (let i = 0; i < 120 / STEP; i++) { lost += evaporationRate(hole.mass) * STEP; hole.step(STEP, 1); }
+    expect(hole.full).toBe(true);
+    expect(hole.life.heaviest).toBe(MASS_LIMIT);
+    // what went in is what is there now, plus what boiled away
+    expect(Math.abs((START_MASS + hole.life.eaten - hole.mass) / lost - 1)).toBeLessThan(0.001);
+  });
+
+  test('starts afresh with a new hole', () => {
+    const hole = started();
+    run(hole, 5, 1);
+    toTheEnd(hole);
+    expect(hole.life.eaten).toBeGreaterThan(0);
+    hole.again();
+    expect(hole.life).toEqual({ lived: 0, eaten: 0, heaviest: START_MASS });
+  });
+});
+
+describe('the point of no return', () => {
+  test('comes where the loudest voice can no longer keep up', () => {
+    const hole = started();
+    expect(hole.doomed).toBe(false);
+    hole.mass = 395_000;
+    expect(hole.doomed).toBe(false);
+    hole.mass = 385_000;
+    expect(hole.doomed).toBe(true);
+    run(hole, 2, 1);
+    hole.mass = 385_000;
+    run(hole, 1, 1);
+    expect(hole.mass).toBeLessThan(385_000);
   });
 });
 

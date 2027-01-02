@@ -3,6 +3,7 @@ export const formatMass = (kg: number) =>
   `${(Math.round(kg / 1000) * 1000).toLocaleString('en-US')} kg`;
 
 export function formatDuration(seconds: number): string {
+  if (seconds > 0 && seconds < 0.0995) return `${Math.round(seconds * 1000)} ms`;
   if (seconds < 10) return `${seconds.toFixed(1)} s`;
   const whole = Math.round(seconds);
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`;

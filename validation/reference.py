@@ -161,15 +161,6 @@ def disk_shift(r, b_z, r_cam):
     return frequency_ratio(r, gas, photon, r_cam, (mpf(-1), mpf(0), mpf(0)))
 
 
-def infall_shift(r, r0, r_cam):
-    """Source dropped from rest at r0, signalling straight outwards."""
-    energy = sqrt(f(r0))
-    source = (energy / f(r), -sqrt(energy**2 - f(r)), mpf(0))
-    return frequency_ratio(
-        r, source, (mpf(-1), 1 / f(r), mpf(0)), r_cam, (mpf(-1), 1 / f(r_cam), mpf(0))
-    )
-
-
 def hawking(mass):
     """Temperature, power and lifetime from the horizon area, in SI units."""
     mass = mpf(mass)
@@ -222,11 +213,6 @@ def build():
             for r in ("3", "5", "11.25")
             # |b| cannot exceed r / sqrt(f), which is 3.67 at r = 3
             for b in ("-3.5", "-2", "0", "2", "3.5")
-        ],
-        "infallShift": [
-            {"r": mpf(r), "r0": mpf(r0), "rCam": mpf("21.6"), "g": infall_shift(mpf(r), mpf(r0), mpf("21.6"))}
-            for r0 in ("10", "5")
-            for r in ("4.9", "3", "1.5", "1.1", "1.001")
         ],
         "hawking": [hawking(m) for m in ("2e5", "8e5", "2.4e6", "1.98841e31")],
     }

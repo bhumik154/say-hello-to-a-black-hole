@@ -43,7 +43,8 @@ h1, h2, .readout dd { color: var(--bright); }
 h1, h2 { font-family: var(--display); font-weight: 380; text-wrap: balance; }
 
 #app { position: fixed; inset: 0; transition: opacity 0.8s; }
-#app.ended, #app.stopped { opacity: 0; }
+#app.stopped { opacity: 0; }
+#app.changing { opacity: 0; transition-duration: 0.4s; }
 canvas { display: block; }
 
 /* buttons */
@@ -111,6 +112,9 @@ dd { font-variant-numeric: tabular-nums; }
 .readout dd { font: 380 clamp(1.3rem, 1rem + 1.4vw, 1.9rem)/1.2 var(--display); font-variant-numeric: tabular-nums lining-nums; }
 
 .corner { position: fixed; top: var(--top); right: var(--right); display: flex; gap: 0.6rem; }
+.openers { display: flex; gap: 0.6rem; }
+/* nothing left to feed, to slow down or to measure */
+.gone :is(.controls, .numbers, #exploreOpen) { visibility: hidden; }
 
 /* gold or white gas */
 .look { position: relative; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 1.4rem; background: var(--panel); }
@@ -228,6 +232,60 @@ dd { font-variant-numeric: tabular-nums; }
   background: var(--panel);
 }
 
+/* things to try, beside the hole */
+#explore {
+  position: fixed;
+  top: calc(var(--top) + 3.6rem);
+  right: var(--right);
+  width: 20rem;
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 7.5rem);
+  padding: 1.1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(7, 6, 10, 0.86);
+}
+#explore header { display: flex; align-items: center; justify-content: space-between; }
+#explore h2 { font-size: 1.5rem; line-height: 1.15; }
+#explore h3 { margin: 0.9rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
+#explore h2:focus, #summary h2:focus { outline: none; }
+#explore .note { margin-top: 0.6rem; }
+.speeds { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 0.25rem; border: 1px solid var(--line); border-radius: 1.4rem; }
+.speeds button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1.4rem;
+  background: none;
+  color: var(--text);
+  font: 500 0.9375rem/1.3 var(--body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.speeds button:hover { background: rgba(236, 233, 240, 0.07); }
+.speeds button[aria-pressed='true'] { background: rgba(236, 233, 240, 0.16); }
+
+/* how it went */
+#summary {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 1rem);
+  padding: clamp(1.1rem, 4vw, 1.75rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(7, 6, 10, 0.94);
+  transform: translate(-50%, -50%);
+  animation: appear 0.6s var(--ease);
+  z-index: 1;
+}
+@keyframes appear { from { opacity: 0; } }
+#summary h2 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); line-height: 1.1; }
+#summary dl { display: grid; gap: 0.7rem; margin: 1rem 0; }
+#summary .button { margin-top: 1.1rem; }
+
 #message {
   position: fixed;
   top: calc(var(--top) + 4.5rem);
@@ -290,18 +348,33 @@ dialog form { margin-top: 1.5rem; }
   }
 }
 
+/* upright screens: the panel is a sheet at the bottom */
+@media (max-aspect-ratio: 21/20) {
+  #explore { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 45dvh; padding-bottom: calc(var(--bottom) + 0.25rem); border-radius: 1rem 1rem 0 0; }
+}
+
 /* narrow screens: the feed button sits above the two small ones, the numbers below the readout */
 @media (max-width: 40rem) {
-  .corner { flex-direction: column-reverse; align-items: flex-end; }
+  /* Help on top, the other two below, so that the readout has the first row to itself */
+  .corner { display: grid; grid-template-columns: auto auto; justify-items: end; justify-content: end; }
+  .openers { display: contents; }
+  #helpOpen { grid-area: 1 / 1 / 2 / 3; }
   .controls { bottom: calc(var(--bottom) + 3.25rem); }
 }
 @media (max-width: 40rem), (max-height: 30rem) {
   .numbers dl { position: fixed; top: calc(var(--top) + 4rem); bottom: auto; left: var(--left); }
+  /* the panel would cover half of them */
+  .exploring :is(#micToggle, .controls, .numbers) { visibility: hidden; }
 }
 
-/* too narrow for the numbers and the colour switch side by side */
-@media (max-width: 23rem) {
-  .numbers dl { top: calc(var(--top) + 7.25rem); grid-template-columns: auto auto; column-gap: 1.25rem; }
+/* below both rows of buttons */
+@media (max-width: 40rem) {
+  .numbers dl { top: calc(var(--top) + 6.85rem); grid-template-columns: auto auto; column-gap: 1.25rem; }
+}
+
+/* too narrow for Explore beside the names of the colours */
+@media (max-width: 21.5rem) {
+  .look button { gap: 0; min-width: 2.75rem; padding: 0; font-size: 0; }
 }
 
 /* short screens, such as a phone on its side */
@@ -312,6 +385,22 @@ dialog form { margin-top: 1.5rem; }
   .controls { gap: 0.3rem; }
   .numbers dl { grid-template-columns: auto auto; column-gap: 1.5rem; }
   #intro > * { max-width: 21rem; }
+}
+
+/* a phone on its side: the panel and the summary use the height there is */
+@media (max-height: 30rem) {
+  #explore { top: 0.5rem; bottom: 0.5rem; width: 18rem; max-height: none; z-index: 1; }
+  #summary { padding: 0.9rem 1.1rem; }
+  #summary h2 { font-size: 1.5rem; }
+  #summary dl { grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; margin: 0.6rem 0; }
+  #summary .note { font-size: 0.8125rem; line-height: 1.4; }
+  #summary .button { margin-top: 0.7rem; }
+}
+
+/* tiny windows: no room for the remark on gamma rays, which the help has too */
+@media (max-width: 30rem) and (max-height: 22rem) {
+  #summary .note { display: none; }
+  #summary dd { font-size: 0.875rem; line-height: 1.35; }
 }
 
 /* tiny windows: the colours without their names, which screen readers still get */
@@ -326,6 +415,8 @@ dialog form { margin-top: 1.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .flashed { display: none; }
+  #summary { animation: none; }
   *, ::before, ::after { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .disc { transform: none; }
 }

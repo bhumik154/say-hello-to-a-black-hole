@@ -8,7 +8,7 @@ import { LOOKS, type Look } from '../app/look';
 import { LADDER, pixelRatio } from '../app/quality';
 import { QUALITY } from '../physics/geodesic';
 import { drawSky, HEADROOM, skySize } from './sky';
-import { Tracer } from './tracer';
+import { Tracer, type Moment } from './tracer';
 
 /** Smaller than this the hole is a dot, so stop before dividing by zero. */
 const SMALLEST_RADIUS = 0.025;
@@ -103,18 +103,15 @@ export class BlackHoleScene {
     p.setLength(THREE.MathUtils.clamp(distance, this.controls.minDistance, this.controls.maxDistance));
   }
 
-  /**
-   * @param radius hole radius relative to the starting hole
-   * @param fed extra gas falling in, as a multiple of the resting flow
-   */
-  render(dt: number, radius: number, fed: number): void {
+  /** @param radius hole radius relative to the starting hole */
+  render(dt: number, radius: number, moment: Moment): void {
     this.setRadius(Math.max(radius, SMALLEST_RADIUS));
     this.controls.update(dt);
     this.framing.lerp(this.framingGoal, 1 - Math.exp(-dt / FRAMING_GLIDE));
     const { innerWidth: w, innerHeight: h } = window;
     this.camera.setViewOffset(w, h, -this.framing.x * w, this.framing.y * h, w, h);
-    this.tracer.update(dt, this.camera, this.radius, fed);
-    this.bloom.strength = GLOW / (1 + fed); // or a loud voice would fill the shadow with light
+    this.tracer.update(dt, this.camera, this.radius, moment);
+    this.bloom.strength = GLOW / (1 + moment.fed); // or a loud voice would fill the shadow with light
     this.composer.render(dt);
   }
 
