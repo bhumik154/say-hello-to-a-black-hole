@@ -9,7 +9,8 @@ export default defineConfig({
     { name: 'gpu', testDir: 'tests/gpu' },
   ],
   fullyParallel: true,
-  workers: ci ? 3 : 4,
+  // Drawing in software takes every core, so browsers side by side would starve each other.
+  workers: ci ? 1 : 4,
   forbidOnly: ci,
   reporter: 'list',
   timeout: 120_000,
@@ -19,6 +20,7 @@ export default defineConfig({
     viewport: { width: 400, height: 300 },
     // Real Chrome. Playwright's default headless shell has no microphone support.
     channel: 'chrome',
+    screenshot: 'only-on-failure',
     // CI draws in software, so these tests check behaviour and never speed.
     launchOptions: {
       args: ci
