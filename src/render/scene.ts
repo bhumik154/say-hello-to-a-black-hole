@@ -80,8 +80,8 @@ export class BlackHoleScene {
     canvas.addEventListener('webglcontextrestored', restored);
   }
 
-  set look(look: Look) {
-    this.tracer.heat = LOOKS[look];
+  show(look: Look, atOnce: boolean): void {
+    this.tracer.heatTo(LOOKS[look], atOnce);
   }
 
   /** Turns slowly by itself, for the intro. */

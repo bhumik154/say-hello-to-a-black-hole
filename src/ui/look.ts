@@ -11,21 +11,23 @@ function remember(look: Look): void {
   try { localStorage.setItem(KEY, look); } catch { /* nothing to do */ }
 }
 
-/** The gold and white buttons. Calls `show` at once, and then on every change. */
-export function createLookSwitch(show: (look: Look) => void): void {
+/** The gold and white buttons. Calls `show` straight away, and then on every change. */
+export function createLookSwitch(show: (look: Look, atOnce: boolean) => void): void {
   const buttons = { gold: byId('lookGold'), white: byId('lookWhite') };
-  const choose = (look: Look) => {
+  const group = byId('look');
+  const choose = (look: Look, atOnce: boolean) => {
+    group.dataset.look = look;
     buttons.gold.setAttribute('aria-pressed', String(look === 'gold'));
     buttons.white.setAttribute('aria-pressed', String(look === 'white'));
-    show(look);
+    show(look, atOnce);
   };
   for (const look of ['gold', 'white'] as const) {
     buttons[look].addEventListener('click', (event) => {
-      choose(look);
+      choose(look, false);
       remember(look);
       // after a mouse or a finger, the space bar should go back to feeding
       if (event.detail > 0) buttons[look].blur();
     });
   }
-  choose(lookFrom(remembered()));
+  choose(lookFrom(remembered()), true);
 }

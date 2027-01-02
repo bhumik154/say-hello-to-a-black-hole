@@ -31,7 +31,7 @@ function start() {
   const safetyNet = new SafetyNet();
   const screens = createScreens();
   const updateHud = createHud();
-  createLookSwitch((look) => { scene.look = look; });
+  createLookSwitch((look, atOnce) => scene.show(look, atOnce));
   let state: AppState = initial;
   let stopped = false;
   let last = performance.now();

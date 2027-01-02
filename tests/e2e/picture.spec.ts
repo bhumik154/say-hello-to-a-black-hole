@@ -112,3 +112,24 @@ test('the disk can be gold or white, and the choice is remembered', async ({ pag
   expect(await warmth(page)).toBeLessThan(0.8 * gold);
   expect(problems).toEqual([]);
 });
+
+test('changing colour passes through the shades in between', async ({ page }) => {
+  await withoutMic(page);
+  await page.waitForTimeout(1500);
+  const gold = await warmth(page);
+  const thumb = () => page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.look') ?? document.body, '::before').transform).e);
+  const start = await thumb();
+  await page.getByRole('button', { name: 'White' }).click();
+  const shades: number[] = [], places: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    places.push(await thumb());
+    shades.push(await warmth(page));
+  }
+  await page.waitForTimeout(1500);
+  const white = await warmth(page), end = await thumb();
+  const between = (values: number[], a: number, b: number) => values.filter((x) => (x - a) / (b - a) > 0.05 && (x - a) / (b - a) < 0.95).length;
+  expect(white).toBeLessThan(0.8 * gold);
+  expect(between(shades, gold, white)).toBeGreaterThan(1);
+  expect(end).toBeGreaterThan(start + 30);
+  expect(between(places, start, end)).toBeGreaterThan(0);
+});

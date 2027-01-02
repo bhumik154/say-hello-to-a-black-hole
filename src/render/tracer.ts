@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { Glide } from '../app/glide';
 import { LOOKS } from '../app/look';
 import { seeded } from '../app/random';
 import { glowTable, visible } from '../physics/blackbody';
@@ -18,6 +19,7 @@ const GLOW = { entries: 512, coolest: 800, hottest: 40000 };
 
 /** Brightness on screen of the hottest ring at rest, before the shift. */
 const EXPOSURE = 0.75;
+const WHITE = visible(6500)[1];
 
 /** Display speed of the orbits. Real ones take about 10^-28 s here. */
 const ORBIT_SPEED = 14;
@@ -53,7 +55,8 @@ export class Tracer extends Pass {
   private readonly passes: FullScreenQuad[];
   private readonly toDisk = new THREE.Matrix4().makeRotationZ(-TILT);
   private orbits = 0;
-  private kelvin = 0;
+  /** logarithm of the shown temperature, so that equal steps look about equal */
+  private readonly heat = new Glide(Math.log(LOOKS.gold));
 
   private readonly uniforms = {
     uStep: { value: 0 }, uMaxSteps: { value: 0 }, uEscape: { value: 0 },
@@ -74,7 +77,6 @@ export class Tracer extends Pass {
     super();
     this.uniforms.uStreaks.value = streakTexture(Math.min(anisotropy, 4));
     this.quality = QUALITY.medium;
-    this.heat = LOOKS.gold;
     this.passes = [{}, { FINE_PARTS: '' }].map((defines) => new FullScreenQuad(new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: this.uniforms, defines,
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -90,10 +92,10 @@ export class Tracer extends Pass {
     renderer.autoClear = autoClear;
   }
 
-  /** Shown temperature of the hottest ring. The exposure follows, as on a camera. */
-  set heat(kelvin: number) {
-    this.kelvin = kelvin;
-    this.uniforms.uExposure.value = (EXPOSURE * visible(6500)[1]) / visible(kelvin)[1];
+  /** @param kelvin shown temperature of the hottest ring */
+  heatTo(kelvin: number, atOnce: boolean): void {
+    if (atOnce) this.heat.jump(Math.log(kelvin));
+    else this.heat.goal = Math.log(kelvin);
   }
 
   set quality({ step, maxSteps, escapeRadius }: Quality) {
@@ -128,7 +130,9 @@ export class Tracer extends Pass {
     u.uAcross.value.copy(corner(1, -1)).sub(u.uCorner.value);
     u.uUp.value.copy(corner(-1, 1)).sub(u.uCorner.value);
 
-    u.uKelvin.value = this.kelvin * heating(fed);
+    const kelvin = Math.exp(this.heat.step(dt));
+    u.uKelvin.value = kelvin * heating(fed);
+    u.uExposure.value = (EXPOSURE * WHITE) / visible(kelvin)[1]; // follows, as on a camera
     u.uJetTime.value = (u.uJetTime.value + dt) % (20 * Math.PI); // a whole number of turns of both waves
     this.orbits += dt * ORBIT_SPEED * Math.min(1 / radius, TOP_SPEED);
     u.uFlow.value.forEach((layer, i) => {
