@@ -66,6 +66,18 @@ function start() {
     send(result === 'ready' ? { type: 'mic-ready' } : { type: 'mic-failed', problem: result });
   }
 
+  // TEMPORARY, to see what real phones hear: open the page with ?mic
+  if (new URLSearchParams(location.search).has('mic')) {
+    const readout = document.body.appendChild(document.createElement('output'));
+    readout.style.cssText = 'position:fixed;left:1rem;right:1rem;top:40%;font-size:0.875rem;text-shadow:0 0 4px #000;pointer-events:none';
+    let loudest = 0;
+    setInterval(() => {
+      const feeding = controls.feeding() ? 0 : hole.accretion / 26000;
+      loudest = Math.max(loudest, feeding);
+      readout.textContent = `${mic.report()}, feeding ${feeding.toFixed(2)}, most so far ${loudest.toFixed(2)}`;
+    }, 300);
+  }
+
   function giveUp() {
     controls.release();
     mic.close();
